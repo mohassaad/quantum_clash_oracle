@@ -20,9 +20,19 @@ try:
 except ImportError:
     from backend.dummy_oracle import oracle_hard_rules, oracle_rules_and_preference
 
-N = 16
-STAGE1_VALID = {"0101", "1010"}   # A!=B, B!=C, C!=D
-STAGE2_VALID = {"0101"}           # ...and A=0, C=0
+from backend.rules import MUST_DIFFER, N_DECISION, PREFER_SLOT_0
+
+N = 2 ** N_DECISION
+ALL_PLANS = [f"{i:0{N_DECISION}b}" for i in range(N)]
+
+STAGE1_VALID = {
+    p for p in ALL_PLANS
+    if all(p[a] != p[b] for a, b in MUST_DIFFER)
+}
+STAGE2_VALID = {
+    p for p in STAGE1_VALID
+    if all(p[q] == "0" for q in PREFER_SLOT_0)
+}
 
 
 # ---------- theory formula ----------
