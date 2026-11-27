@@ -177,19 +177,18 @@ def best_plan(counts):
 
 
 if __name__ == "__main__":
-    # Quick demo with the dummy oracle (switches to M1's oracle automatically when it exists)
-    try:
-        from backend.oracle import oracle_hard_rules
-        print("Using M1's oracle")
-    except ImportError:
-        from backend.dummy_oracle import oracle_hard_rules
-        print("Using the DUMMY oracle (M1's oracle.py not found)")
+    # Quick demo: stage 1 (hard rules only) with the repo's real oracle.
+    # Imported here to avoid a circular import (interference imports grover).
+    from backend.interference import marked_states
+    from backend.oracle import oracle_hard_rules
 
-    k = optimal_rounds(2, 16)
+    good = marked_states(oracle_hard_rules)
+    k = optimal_rounds(len(good), 2 ** N_DECISION)
     qc = build_circuit(oracle_hard_rules, k)
     counts = run(qc, shots=2000, seed=1)
+    print(f"valid plans (from the oracle): {good}")
     print(f"rounds = {k}")
     print("counts (ABCD):", counts)
     print("best plan:", best_plan(counts))
-    print(f"success rate: {success_rate(counts, ['0101', '1010']):.3f}"
-          f"  (theory {success_probability(k, 2, 16):.3f})")
+    print(f"success rate: {success_rate(counts, good):.3f}"
+          f"  (theory {success_probability(k, len(good), 2 ** N_DECISION):.3f})")
