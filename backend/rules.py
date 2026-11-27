@@ -8,57 +8,69 @@ so changing any rule automatically updates the circuit size without hardcoding.
 # 1. Bottleneck Courses (Qubits 0 .. N_DECISION - 1)
 #    0 = Option A (compact / preferred slot), 1 = Option B (alternative slot)
 # ---------------------------------------------------------------------------
+
 COURSES = [
     {
         "id": 0,
-        "code": "CSEN601",
         "name": "Operating Systems",
-        "slots": ("Sun Slot 2 (compact day)", "Mon Slot 3 (extra commute day)"),
+        "lecturer": "Dr. Tarek Hassan",
+        "group": "CS-Group-1",
+        "room": "Hall 1",
+        "slots": ("Sun Slot 2 (Hall 1, recorded)", "Mon Slot 3 (overflow room, no recording)"),
     },
     {
         "id": 1,
-        "code": "CSEN602",
         "name": "Database Systems",
+        "lecturer": "Dr. Tarek Hassan",
+        "group": "CS-Group-2",
+        "room": "Hall 2",
         "slots": ("Sun Slot 2", "Mon Slot 3"),
     },
     {
         "id": 2,
-        "code": "CSEN603",
         "name": "Computer Networks Lab",
-        "slots": ("Sun Slot 2 (Lab B2.104)", "Mon Slot 3 (Lab B2.104)"),
+        "lecturer": "Dr. Benjamin Smith",
+        "group": "CS-Group-1",
+        "room": "Lab B2.104",
+        "slots": ("Sun Slot 2", "Mon Slot 3"),
     },
     {
         "id": 3,
-        "code": "CSEN604",
         "name": "Embedded Systems Lab",
-        "slots": ("Sun Slot 2 (back-to-back)", "Mon Slot 3 (2-slot dead gap)"),
+        "lecturer": "Dr. Sarah Johnson",
+        "group": "CS-Group-3",
+        "room": "Lab B2.104",
+        "slots": ("Sun Slot 2 (back-to-back after Sun Slot 1)", "Mon Slot 3 (1-slot gap after Mon Slot 1)"),
     },
 ]
 
 # ---------------------------------------------------------------------------
 # 2. Hard Rules: Pairs of qubit indices (a, b) that CANNOT pick the same option
 # ---------------------------------------------------------------------------
+
+# Hard clash rules: pairs (a, b) that cannot share the same time slot
 MUST_DIFFER = [
-    (0, 1),  # Operating Systems & Database Systems
-    (0, 2),  # Operating Systems & Computer Networks Lab
-    (2, 3),  # Computer Networks Lab & Embedded Systems Lab
+    (0, 1),  # Shared lecturer: Dr. Tarek Hassan
+    (0, 2),  # Shared student group: CS-Group-1
+    (2, 3),  # Shared specialized lab: Lab B2.104
 ]
 
-#to map it to real world scenarios
 RULE_REASONS = {
-    (0, 1): "same_lecturer (Dr. Tarek teaches both)",
-    (0, 2): "same_student_group (CS Year 3 attends both)",
-    (2, 3): "specialized_lab_bottleneck (both need the only Hardware Lab)",
+    (0, 1): "shared_lecturer (Dr. Tarek Hassan teaches both OS and DB)",
+    (0, 2): "shared_student_group (CS-Group-1 takes both OS and Networks Lab)",
+    (2, 3): "shared_lab_room (Lab B2.104 is the only hardware lab for both courses)",
 }
+
 
 # ---------------------------------------------------------------------------
 # 3. Soft Trade-Off (Stage 2): Courses that prefer Option 0
 # ---------------------------------------------------------------------------
+# Soft preferences (tie-breaker among Stage 1 valid plans): courses that prefer Slot 0 (Sun Slot 2)
 PREFER_SLOT_0 = [0, 3]
 
 PREFERENCE_REASONS = {
-    0: "no_extra_commute_day (avoids forcing students onto campus for 1 isolated lecture)",
-    3: "small_student_dead_gaps (keeps lab adjacent to existing class instead of a 2-slot gap)",
+    0: "lecture_recording_room (keeps OS in Hall 1 on Sun Slot 2 instead of an unequipped overflow room)",
+    3: "no_student_dead_gap (keeps EmbLab back-to-back after Sun Slot 1 instead of leaving a 1-slot gap after Mon Slot 1)",
 }
 
 # ---------------------------------------------------------------------------
@@ -73,7 +85,7 @@ N_QUBITS = N_DECISION + N_CHECKERS           # 7 qubits total
 # ---------------------------------------------------------------------------
 FALLBACK_5Q = {
     "n_decision": 3,
-    "must_differ": [(0, 1), (1, 2)],
+    "must_differ": [(0, 1), (0, 2)],
     "prefer_0": [0],
     "n_qubits": 5,
 }
