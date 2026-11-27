@@ -15,7 +15,7 @@ On Windows, use `py -m pip ...` and `py -m pytest ...`.
 ## Status
 | File | Owner | Status |
 |---|---|---|
-| `backend/rules.py`, `backend/oracle.py`, `tests/test_oracle.py` | M1 | to do |
+| `backend/rules.py`, `backend/oracle.py`, `tests/test_oracle.py` | M1 | ✅ done |
 | `backend/grover.py`, `backend/interference.py`, `backend/tests/test_grover.py` | M2 | ✅ first version, 14 tests pass |
 | `backend/noise.py`, `backend/ledger.py`, `backend/hardware.py` | M3 | to do |
 | `backend/classical.py`, `notebooks/`, `results/`, `submission/` | M4 | to do |
