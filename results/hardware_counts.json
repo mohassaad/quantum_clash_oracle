@@ -1,0 +1,19 @@
+{
+  "backend": "ibm_marrakesh",
+  "circuit": "5q_stage1",
+  "shots": 1000,
+  "counts": {
+    "000": 51,
+    "001": 37,
+    "010": 40,
+    "011": 389,
+    "100": 406,
+    "101": 28,
+    "110": 29,
+    "111": 20
+  },
+  "success_rate": 0.795,
+  "transpiled_depth": 80,
+  "transpiled_cx": 0,
+  "timestamp_utc": "2026-11-27T19:12:48.315511+00:00"
+}
