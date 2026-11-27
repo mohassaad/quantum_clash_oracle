@@ -8,36 +8,32 @@ so changing any rule automatically updates the circuit size without hardcoding.
 # 1. Bottleneck Courses (Qubits 0 .. N_DECISION - 1)
 #    0 = Option A (compact / preferred slot), 1 = Option B (alternative slot)
 # ---------------------------------------------------------------------------
-COURSES = {
-    0: {
+COURSES = [
+    {
+        "id": 0,
+        "code": "CSEN601",
         "name": "Operating Systems",
-        "lecturer": "Dr. Tarek",
-        "group": "CS Year 3",
-        "room": "Main Lecture Hall",
-        "slots": ("Sun Slot 2 (compact day)", "Thu Slot 1 (extra commute day)"),
+        "slots": ("Sun Slot 2 (compact day)", "Mon Slot 3 (extra commute day)"),
     },
-    1: {
+    {
+        "id": 1,
+        "code": "CSEN602",
         "name": "Database Systems",
-        "lecturer": "Dr. Tarek",
-        "group": "CS Year 2",
-        "room": "Lecture Hall B",
         "slots": ("Sun Slot 2", "Mon Slot 3"),
     },
-    2: {
+    {
+        "id": 2,
+        "code": "CSEN603",
         "name": "Computer Networks Lab",
-        "lecturer": "Dr. Nadia",
-        "group": "CS Year 3",
-        "room": "Specialized Hardware Lab",
-        "slots": ("Mon Slot 3", "Mon Slot 5"),
+        "slots": ("Sun Slot 2 (Lab B2.104)", "Mon Slot 3 (Lab B2.104)"),
     },
-    3: {
+    {
+        "id": 3,
+        "code": "CSEN604",
         "name": "Embedded Systems Lab",
-        "lecturer": "Dr. Hany",
-        "group": "Robotics Track",
-        "room": "Specialized Hardware Lab",
-        "slots": ("Wed Slot 2 (back-to-back)", "Wed Slot 5 (2-slot dead gap)"),
+        "slots": ("Sun Slot 2 (back-to-back)", "Mon Slot 3 (2-slot dead gap)"),
     },
-}
+]
 
 # ---------------------------------------------------------------------------
 # 2. Hard Rules: Pairs of qubit indices (a, b) that CANNOT pick the same option
