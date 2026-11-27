@@ -23,10 +23,18 @@ def _toggle_checkers(qc, must_differ, n_decision):
     return checkers
 
 
-def oracle_hard_rules(qc, must_differ=MUST_DIFFER, n_decision=N_DECISION):
+def oracle_hard_rules(qc, must_differ=MUST_DIFFER, n_decision=N_DECISION, barriers=False):
     """Stage 1: flip the sign of plans that obey all rules in must_differ."""
     checkers = _toggle_checkers(qc, must_differ, n_decision)   # compute checkers (1s for valid plans)
+
+    if barriers:
+        qc.barrier() # draw a barrier before the phase flip for clarity in diagrams
+
     _apply_mcz(qc, checkers)  # phase flip if all rules obeyed
+
+    if barriers:
+        qc.barrier() # draw a barrier after the phase flip for clarity in diagrams
+
     _toggle_checkers(qc, must_differ, n_decision)               # uncompute (CNOTs undo themselves)
 
 
@@ -35,40 +43,55 @@ def oracle_rules_and_preference(
     must_differ=MUST_DIFFER,
     prefer_0=PREFER_SLOT_0,
     n_decision=N_DECISION,
+    barriers=False,
 ):
     """Stage 2: flip the sign only if all rules pass AND prefer_0 courses pick 0."""
     prefer_0 = list(prefer_0)
     if len(prefer_0) == 0: #if there are no prefered rules we just follow the hard rules only
-        oracle_hard_rules(qc, must_differ, n_decision)
+        oracle_hard_rules(qc, must_differ, n_decision, barriers)
         return
 
     checkers = _toggle_checkers(qc, must_differ, n_decision)   # compute checkers (1s for valid plans) must follow the hard rules
+
+    if barriers:
+        qc.barrier() # draw a barrier before the phase flip for clarity in diagrams
+        
     qc.x(prefer_0)                 # option 0 (the preferred choice) turns into |1> so it can act as a control
     _apply_mcz(qc, checkers + prefer_0)  # phase flip if all rules obeyed AND preferred courses pick option 0
+
+    if barriers:
+        qc.barrier() # draw a barrier after the phase flip for clarity in diagrams
+
     qc.x(prefer_0)                 # uncompute the prefer_0 qubits back to their original state
     _toggle_checkers(qc, must_differ, n_decision)               # uncompute checkers 
 
 
 
 if __name__ == "__main__":
-    from qiskit import QuantumCircuit
+    import os
+    from qiskit import QuantumCircuit, QuantumRegister
     from backend.interference import marked_states
-    from backend.rules import N_QUBITS, decode_plan
+    from backend.rules import COURSES, MUST_DIFFER, N_DECISION, decode_plan
 
-    for name, fn in [
-        ("Stage 1: Hard Rules", oracle_hard_rules),
-        ("Stage 2: Rules + Preferences", oracle_rules_and_preference),
+    os.makedirs("results", exist_ok=True)
+    short_names = ["OS", "DB", "NetLab", "EmbLab"]
+
+    for slug, title, fn in [
+        ("stage1", "Stage 1: Hard Rules", oracle_hard_rules),
+        ("stage2", "Stage 2: Rules + Preferences", oracle_rules_and_preference),
     ]:
-        qc = QuantumCircuit(N_QUBITS)
-        fn(qc)
-        ops = dict(qc.count_ops())
-        print(f"\n{'=' * 50}\n{name}  |  Gates: {ops}\n{'=' * 50}")
+        course_regs = [QuantumRegister(1, short_names[q]) for q in range(N_DECISION)]
+        checker_regs = [QuantumRegister(1, f"chk_{a}_{b}") for a, b in MUST_DIFFER]
+        qc = QuantumCircuit(*course_regs, *checker_regs)
+
+        fn(qc, barriers=True)
+
+        print(f"\n{'=' * 55}\n{title}\n{'=' * 55}")
         print(qc.draw("text"))
+        qc.draw("mpl", filename=f"results/oracle_{slug}.png", style='iqp-dark')
 
         for plan in marked_states(fn):
             info = decode_plan(plan)
             print(f"Valid Plan [{info['plan']}]:")
             for course, slot in info["schedule"].items():
                 print(f"  - {course:<23} -> {slot}")
-            if info["missed_preferences"]:
-                print(f"  * Missed preferences: {', '.join(info['missed_preferences'])}")
