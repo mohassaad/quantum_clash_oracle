@@ -36,8 +36,8 @@ python -m backend.interference         # tables + saves 4 plots in results/
 ## Key numbers (statevector = theory exactly)
 | Case | Valid plans | Best rounds | P(valid) at best | Random guess |
 |---|---|---|---|---|
-| Stage 1 (hard rules) | 0101, 1010 | 2 | 0.945 | 0.125 |
-| Stage 2 (+ A, C prefer 0) | 0101 | 3 | 0.961 | 0.0625 |
-| Fallback (3 courses, 5 qubits) | 010, 101 | 1 | 1.000 | 0.25 |
+| Stage 1 (hard rules) | 0110, 1001 | 2 | 0.945 | 0.125 |
+| Stage 2 (+ A, D prefer 0) | 0110 | 3 | 0.961 | 0.0625 |
+| Fallback (3 courses, 5 qubits) | 100, 011 | 1 | 1.000 | 0.25 |
 
-These come from the dummy oracle. Re-run `python -m backend.interference` after M1's oracle arrives and use **those** numbers (rule 4: no invented numbers).
+These come from M1's real oracle (`python -m backend.interference`, `marked_states()`).
