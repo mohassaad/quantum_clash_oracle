@@ -71,27 +71,34 @@ if __name__ == "__main__":
     import os
     from qiskit import QuantumCircuit, QuantumRegister
     from backend.interference import marked_states
-    from backend.rules import COURSES, MUST_DIFFER, N_DECISION, decode_plan
+    from backend.rules import MUST_DIFFER, N_DECISION, classical_valid_plans, decode_plan
 
     os.makedirs("results", exist_ok=True)
     short_names = ["OS", "DB", "NetLab", "EmbLab"]
 
-    for slug, title, fn in [
-        ("stage1", "Stage 1: Hard Rules", oracle_hard_rules),
-        ("stage2", "Stage 2: Rules + Preferences", oracle_rules_and_preference),
-    ]:
+    configs = [
+        ("stage1", "Stage 1: Hard Rules Only", oracle_hard_rules, ()),
+        ("stage2", "Stage 2: Hard Rules + Preferences", oracle_rules_and_preference, PREFER_SLOT_0),
+    ]
+
+    for slug, title, fn, prefs in configs:
         course_regs = [QuantumRegister(1, short_names[q]) for q in range(N_DECISION)]
         checker_regs = [QuantumRegister(1, f"chk_{a}_{b}") for a, b in MUST_DIFFER]
         qc = QuantumCircuit(*course_regs, *checker_regs)
 
         fn(qc, barriers=True)
 
-        print(f"\n{'=' * 55}\n{title}\n{'=' * 55}")
+        print(f"\n{'=' * 58}\n{title}\n{'=' * 58}")
         print(qc.draw("text"))
-        qc.draw("mpl", filename=f"results/oracle_{slug}.png", style='iqp-dark')
+        qc.draw("mpl", filename=f"results/oracle_{slug}.png")
 
-        for plan in marked_states(fn):
-            info = decode_plan(plan)
-            print(f"Valid Plan [{info['plan']}]:")
+        classical_plans, checks = classical_valid_plans(prefer_0=prefs)
+        quantum_plans = marked_states(fn)
+        print(f"Classical brute force ({checks} checks): {classical_plans}")
+        print(f"Quantum oracle marked states:        {quantum_plans}")
+
+        for plan in quantum_plans:
+            info = decode_plan(plan, prefer_0=prefs)
+            print(f"  Plan [{info['plan']}]:")
             for course, slot in info["schedule"].items():
-                print(f"  - {course:<23} -> {slot}")
+                print(f"    - {course:<23} -> {slot}")
