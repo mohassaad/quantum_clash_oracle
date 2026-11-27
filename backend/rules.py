@@ -81,3 +81,27 @@ FALLBACK_5Q = {
     "prefer_0": [0],
     "n_qubits": 5,
 }
+
+# ---------------------------------------------------------------------------
+# 6. Decode Plan (for human-readable output)
+# ---------------------------------------------------------------------------
+
+def decode_plan(plan):
+    """Turn a bitstring like '0110' into readable course assignments and rule checks."""
+    schedule = {
+        COURSES[q]["name"]: COURSES[q]["slots"][int(bit)]
+        for q, bit in enumerate(plan)
+    }
+    broken_rules = [
+        RULE_REASONS[pair] for pair in MUST_DIFFER if plan[pair[0]] == plan[pair[1]]
+    ]
+    missed_prefs = [
+        PREFERENCE_REASONS[q] for q in PREFER_SLOT_0 if plan[q] != "0"
+    ]
+    return {
+        "plan": plan,
+        "valid": len(broken_rules) == 0,
+        "schedule": schedule,
+        "broken_rules": broken_rules,
+        "missed_preferences": missed_prefs,
+    }
