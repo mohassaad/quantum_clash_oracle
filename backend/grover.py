@@ -24,9 +24,7 @@ Helpers:
 import math
 
 from qiskit import ClassicalRegister, QuantumCircuit, transpile
-
-N_DECISION = 4   # A, B, C, D
-N_QUBITS = 7     # 4 decision + 3 checkers
+from backend.rules import N_DECISION, N_QUBITS
 
 
 # ---------------------------------------------------------------------------
