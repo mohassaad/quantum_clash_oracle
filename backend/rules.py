@@ -86,17 +86,21 @@ FALLBACK_5Q = {
 # 6. Decode Plan (for human-readable output)
 # ---------------------------------------------------------------------------
 
-def decode_plan(plan):
-    """Turn a bitstring like '0110' into readable course assignments and rule checks."""
+def decode_plan(plan, must_differ=MUST_DIFFER, prefer_0=PREFER_SLOT_0):
+    """Turn a bitstring like '0110' into readable course assignments and rule status."""
     schedule = {
         COURSES[q]["name"]: COURSES[q]["slots"][int(bit)]
         for q, bit in enumerate(plan)
     }
     broken_rules = [
-        RULE_REASONS[pair] for pair in MUST_DIFFER if plan[pair[0]] == plan[pair[1]]
+        RULE_REASONS.get(pair, f"clash_{pair[0]}_{pair[1]}")
+        for pair in must_differ
+        if plan[pair[0]] == plan[pair[1]]
     ]
     missed_prefs = [
-        PREFERENCE_REASONS[q] for q in PREFER_SLOT_0 if plan[q] != "0"
+        PREFERENCE_REASONS.get(q, f"prefer_0_q{q}")
+        for q in prefer_0
+        if plan[q] != "0"
     ]
     return {
         "plan": plan,
@@ -105,3 +109,22 @@ def decode_plan(plan):
         "broken_rules": broken_rules,
         "missed_preferences": missed_prefs,
     }
+
+# ---------------------------------------------------------------------------
+# 7. Classical Brute-Force Solver (for testing)
+# ---------------------------------------------------------------------------
+def classical_valid_plans(
+    must_differ=MUST_DIFFER,
+    prefer_0=PREFER_SLOT_0,
+    n_decision=N_DECISION,
+):
+    """Brute-force classical solver returning valid plan bitstrings and checks evaluated."""
+    valid = []
+    checks_evaluated = 0
+    for i in range(2**n_decision):
+        plan = "".join(str((i >> q) & 1) for q in range(n_decision))
+        checks_evaluated += 1
+        if all(plan[a] != plan[b] for a, b in must_differ):
+            if all(plan[q] == "0" for q in prefer_0):
+                valid.append(plan)
+    return valid, checks_evaluated
