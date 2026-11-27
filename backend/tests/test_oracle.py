@@ -66,3 +66,47 @@ def test_fallback_5q_config_from_rules():
     oracle_5q(qc)
     _, leak = decision_amplitudes(qc, n_decision=cfg["n_decision"])
     assert leak == pytest.approx(0.0, abs=1e-9)
+
+def test_clashing_pairs_share_physical_time_slots():
+    """Every pair in MUST_DIFFER must share the same base day/slot for Option 0 and Option 1."""
+    for a, b in MUST_DIFFER:
+        for opt in (0, 1):
+            base_a = COURSES[a]["slots"][opt].split(" (")[0]
+            base_b = COURSES[b]["slots"][opt].split(" (")[0]
+            assert base_a == base_b, (
+                f"Rule {(a, b)} option {opt}: '{base_a}' != '{base_b}' (no physical clash)"
+            )
+
+
+@pytest.mark.parametrize(
+    "oracle_fn,n_dec,n_q",
+    [
+        (oracle_hard_rules, N_DECISION, N_QUBITS),
+        (oracle_rules_and_preference, N_DECISION, N_QUBITS),
+        (
+            lambda qc: oracle_hard_rules(
+                qc, must_differ=FALLBACK_5Q["must_differ"], n_decision=FALLBACK_5Q["n_decision"]
+            ),
+            FALLBACK_5Q["n_decision"],
+            FALLBACK_5Q["n_qubits"],
+        ),
+        (
+            lambda qc: oracle_rules_and_preference(
+                qc,
+                must_differ=FALLBACK_5Q["must_differ"],
+                prefer_0=FALLBACK_5Q["prefer_0"],
+                n_decision=FALLBACK_5Q["n_decision"],
+            ),
+            FALLBACK_5Q["n_decision"],
+            FALLBACK_5Q["n_qubits"],
+        ),
+    ],
+)
+
+def test_all_setups_uncompute_checkers_cleanly(oracle_fn, n_dec, n_q):
+    """Checker ancillas must return to |0> with zero leftover entanglement."""
+    qc = QuantumCircuit(n_q)
+    qc.h(range(n_dec))
+    oracle_fn(qc)
+    _, leak = decision_amplitudes(qc, n_decision=n_dec)
+    assert leak == pytest.approx(0.0, abs=1e-9)
