@@ -1,0 +1,15 @@
+# Secrets: NEVER commit an IBM key
+.env
+*.env
+
+# Python / Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.pytest_cache/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
