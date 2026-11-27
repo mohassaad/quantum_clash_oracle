@@ -1,0 +1,74 @@
+from backend.rules import MUST_DIFFER, N_DECISION, PREFER_SLOT_0
+
+from qiskit.circuit.library import ZGate
+
+def _apply_mcz(qc, qubits):
+    """Flip the phase (-1) when all given qubits are |1>."""
+    qubits = list(qubits)
+    if len(qubits) == 1:
+        qc.z(qubits[0])
+    else:
+        qc.append(ZGate().control(len(qubits) - 1), qubits)  # multi-controlled Z where it only flips the phase of |11..1>
+
+
+
+def _toggle_checkers(qc, must_differ, n_decision):
+    """Compute (or uncompute) one checker ancilla per rule in must_differ."""
+    checkers = []
+    for i, (a, b) in enumerate(must_differ):
+        c = n_decision + i # checker qubit index (the ancilla)
+        qc.cx(a,c)
+        qc.cx(b,c) # c becomes 1 only of a and b differ (rule obeyed) (or becomes 0 again if uncomputing)
+        checkers.append(c)
+    return checkers
+
+
+def oracle_hard_rules(qc, must_differ=MUST_DIFFER, n_decision=N_DECISION):
+    """Stage 1: flip the sign of plans that obey all rules in must_differ."""
+    checkers = _toggle_checkers(qc, must_differ, n_decision)   # compute checkers (1s for valid plans)
+    _apply_mcz(qc, checkers)  # phase flip if all rules obeyed
+    _toggle_checkers(qc, must_differ, n_decision)               # uncompute (CNOTs undo themselves)
+
+
+def oracle_rules_and_preference(
+    qc,
+    must_differ=MUST_DIFFER,
+    prefer_0=PREFER_SLOT_0,
+    n_decision=N_DECISION,
+):
+    """Stage 2: flip the sign only if all rules pass AND prefer_0 courses pick 0."""
+    prefer_0 = list(prefer_0)
+    if len(prefer_0) == 0: #if there are no prefered rules we just follow the hard rules only
+        oracle_hard_rules(qc, must_differ, n_decision)
+        return
+
+    checkers = _toggle_checkers(qc, must_differ, n_decision)   # compute checkers (1s for valid plans) must follow the hard rules
+    qc.x(prefer_0)                 # option 0 (the preferred choice) turns into |1> so it can act as a control
+    _apply_mcz(qc, checkers + prefer_0)  # phase flip if all rules obeyed AND preferred courses pick option 0
+    qc.x(prefer_0)                 # uncompute the prefer_0 qubits back to their original state
+    _toggle_checkers(qc, must_differ, n_decision)               # uncompute checkers 
+
+
+
+if __name__ == "__main__":
+    from qiskit import QuantumCircuit
+    from backend.interference import marked_states
+    from backend.rules import N_QUBITS, decode_plan
+
+    for name, fn in [
+        ("Stage 1: Hard Rules", oracle_hard_rules),
+        ("Stage 2: Rules + Preferences", oracle_rules_and_preference),
+    ]:
+        qc = QuantumCircuit(N_QUBITS)
+        fn(qc)
+        ops = dict(qc.count_ops())
+        print(f"\n{'=' * 50}\n{name}  |  Gates: {ops}\n{'=' * 50}")
+        print(qc.draw("text"))
+
+        for plan in marked_states(fn):
+            info = decode_plan(plan)
+            print(f"Valid Plan [{info['plan']}]:")
+            for course, slot in info["schedule"].items():
+                print(f"  - {course:<23} -> {slot}")
+            if info["missed_preferences"]:
+                print(f"  * Missed preferences: {', '.join(info['missed_preferences'])}")
