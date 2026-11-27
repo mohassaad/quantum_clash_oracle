@@ -1,0 +1,11 @@
+qiskit
+qiskit-aer
+matplotlib
+numpy
+pandas
+pylatexenc
+pytest
+
+# Optional, only for backend/hardware.py (real IBM chip). The notebook must not import these.
+# qiskit-ibm-runtime
+# python-dotenv
