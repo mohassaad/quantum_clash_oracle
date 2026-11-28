@@ -1387,6 +1387,7 @@ async function start() {
   wire();
   initTabs(renderTab);
   loadDefaults();
+  if (reduceMotion.matches) document.querySelector("svg.logo")?.pauseAnimations?.();   // electrons stay still
   const k = JSON.stringify(payload());
   if (boot?.result) {                       // the server precomputed the example: show it at once
     boot.result._k = k;
