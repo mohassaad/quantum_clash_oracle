@@ -5,6 +5,7 @@ numpy
 pandas
 pylatexenc
 pytest
+flask                # web front end: python -m frontend.app
 
 # Optional, only for backend/hardware.py (real IBM chip). The notebook must not import these.
 # qiskit-ibm-runtime
