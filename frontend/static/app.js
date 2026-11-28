@@ -625,6 +625,7 @@ function renderBits(bits) {
   want.forEach((ch, k) => {
     const d = have[k];
     d.style.setProperty("--d", `${Math.min(k, 6) * 8}ms`);           // small stagger: the last digit ends by 248 ms
+    d.style.setProperty("--c", `var(--d${(S.courses[k]?.col ?? k) % 6})`);   // each digit in its course's colour
     d.style.setProperty("--b", ch === "1" ? 1 : ch === "?" ? 2 : 0);
   });
   if (first || reduceMotion.matches) return;
