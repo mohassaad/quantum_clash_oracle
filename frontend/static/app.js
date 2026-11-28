@@ -446,6 +446,42 @@ function currentPlan() {
   return "0".repeat(R.courses.length);
 }
 
+// every plan, valid ones first; inside each group the most measured first, then in bit order
+function planOrder() {
+  const n = (p) => R.counts[p] || 0;
+  const all = Object.keys(R.plans);
+  const by = (a, b) => n(b) - n(a) || a.localeCompare(b);
+  return [...all.filter((p) => R.valid.includes(p)).sort(by), ...all.filter((p) => !R.valid.includes(p)).sort(by)];
+}
+
+function renderPlanSwitcher(plan, clashes, entries) {
+  const order = planOrder(), at = order.indexOf(plan);
+  const label = (p) => {
+    const c = (R.plans[p] || []).length, shots = R.counts[p] ? ` · ${R.counts[p]} shots` : "";
+    return `${p} · ${R.valid.includes(p) ? "valid" : c ? `${c} clash${c === 1 ? "" : "es"}` : "breaks a preference"}${p === R.answer ? " · Grover's answer" : ""}${shots}`;
+  };
+  const nValid = R.valid.length;
+  $("#plans").innerHTML = `
+    <div class="switcher">
+      <button type="button" class="btn icon" data-step="-1" aria-label="Previous plan" ${at <= 0 ? "disabled" : ""}>‹</button>
+      <select id="planSel" aria-label="Plan to show">
+        ${nValid ? `<optgroup label="Valid (${nValid})">${order.slice(0, nValid).map((p) => `<option value="${p}">${esc(label(p))}</option>`).join("")}</optgroup>` : ""}
+        <optgroup label="Not valid (${order.length - nValid})">${order.slice(nValid).map((p) => `<option value="${p}">${esc(label(p))}</option>`).join("")}</optgroup>
+      </select>
+      <button type="button" class="btn icon" data-step="1" aria-label="Next plan" ${at >= order.length - 1 ? "disabled" : ""}>›</button>
+      <span class="hint pos">${at + 1} of ${order.length}</span>
+    </div>
+    <p class="planclash ${clashes.length ? "bad" : ""}">${clashes.length
+      ? `${clashes.length} clash${clashes.length === 1 ? "" : "es"}: ` + clashes.map(([a, b, why]) => `<b>${esc(entries[a].short)}</b>–<b>${esc(entries[b].short)}</b> (${esc(why.join(", "))})`).join("; ")
+      : R.valid.includes(plan) ? "No clashes, and every preference is met." : "No clashes, but a preference is not met."}</p>`;
+  $("#planSel").value = plan;
+}
+
+function showPlan(p) {
+  S.shown = p === R.answer ? null : p;
+  renderTimetable();
+}
+
 function renderTimetable() {
   const plan = currentPlan();
   const clashes = R.plans[plan] || [];
@@ -461,12 +497,7 @@ function renderTimetable() {
   msg += ` Bit 0 = ${esc(slotName(R.options[0]))}, bit 1 = ${esc(slotName(R.options[1]))}.`;
   $("#showing").innerHTML = msg;
   $("#backToAnswer")?.addEventListener("click", () => { S.shown = null; renderTimetable(); });
-
-  // plan chips: most measured first, then the valid ones, so you can compare
-  const ranked = Object.keys(R.counts).sort((a, b) => R.counts[b] - R.counts[a]);
-  const chips = [...new Set([...ranked.slice(0, 6), ...R.valid.slice(0, 6), ...(R.counts && ranked.length ? [] : Object.keys(R.plans).slice(0, 6))])];
-  $("#plans").innerHTML = `<span class="hint" style="margin:4px 4px 0 0">Compare:</span>` + chips.map((p) => `<button type="button" class="plan ${R.valid.includes(p) ? "ok" : "no"}"
-    data-plan="${p}" aria-pressed="${p === plan}"><b>${p}</b>${R.counts[p] ? ` · ${R.counts[p]}` : ""}</button>`).join("");
+  renderPlanSwitcher(plan, clashes, entries);
 
   // filter + cells
   const [vf, ...vrest] = S.view.split(":");
@@ -973,9 +1004,13 @@ function wire() {
   $("#showFixed").addEventListener("change", (ev) => { S.showFixed = ev.target.checked; solve(S.showFixed ? "Showing the other classes" : "Hiding the other classes"); });
   $("#view").addEventListener("change", (ev) => { S.view = ev.target.value; renderTimetable(); });
   $("#plans").addEventListener("click", (ev) => {
-    const b = ev.target.closest("[data-plan]");
-    if (b) { S.shown = b.dataset.plan === R.answer ? null : b.dataset.plan; renderTimetable(); }
+    const b = ev.target.closest("[data-step]");
+    if (!b) return;
+    const order = planOrder(), at = order.indexOf(currentPlan());
+    showPlan(order[Math.max(0, Math.min(order.length - 1, at + +b.dataset.step))]);
+    $(`#plans [data-step="${b.dataset.step}"]`)?.focus();
   });
+  $("#plans").addEventListener("change", (ev) => { if (ev.target.id === "planSel") showPlan(ev.target.value); });
   $("#reset").addEventListener("click", () => { loadDefaults(S.mode); solve(S.mode === "custom" ? "Started a new custom timetable" : "Reset to the example"); });
   const setMode = (mode) => { loadDefaults(mode); solve(mode === "custom" ? "Started a custom timetable" : "Back to our example"); };
   $("#modeExample").addEventListener("click", () => setMode("example"));
