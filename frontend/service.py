@@ -203,7 +203,7 @@ def circuit_png(p):
         raise ProblemError(str(e))
     with api.QISKIT_LOCK:
         qc = api.build(n, pairs, p["prefs"], 1, measure=True, barriers=True)
-        fig = qc.draw("mpl", fold=-1, style="iqp-dark")
+        fig = qc.draw("mpl", fold=-1, style="bw")
         buf = io.BytesIO()
         fig.savefig(buf, format="png", dpi=110, bbox_inches="tight", facecolor=fig.get_facecolor())
         plt.close(fig)
