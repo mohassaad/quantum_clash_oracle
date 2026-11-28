@@ -50,10 +50,20 @@
 <!-- ============================ TAB 1: TIMETABLE ============================ -->
 <section class="band panel" id="panel-timetable" role="tabpanel" aria-labelledby="tab-timetable" tabindex="-1">
   <div class="wrap ttview" id="ttView">
-    <div class="chipbar">
+    <div class="chipbar" title="Drag a course onto a cell, or click its name and then a cell.">
       <div id="courses" class="chips" role="list" aria-label="Courses: drag onto the timetable, or edit"></div>
       <button class="add" id="addCourse" type="button">+ Add course</button>
-      <span class="hint pickhint" id="pickHint" aria-live="polite">Drag a course onto a cell, or click its name and then a cell.</span>
+      <span class="hint pickhint" id="pickHint" aria-live="polite"></span>
+    </div>
+    <div class="actionbar" role="group" aria-label="Timetable and runs">
+      <div class="seg mode" role="group" aria-label="Which timetable" id="modeSeg" title="The four bottleneck courses from the project.">
+        <button type="button" id="modeExample" aria-pressed="true">Our example</button>
+        <button type="button" id="modeCustom" aria-pressed="false">Custom timetable</button>
+      </div>
+      <button class="link" id="reset" type="button" title="Start this timetable again from the beginning">Reset</button>
+      <span class="actionbar-sep" aria-hidden="true"></span>
+      <button class="btn primary" id="runBtn" type="button" title="The simulator re-runs on its own after every edit. Press to run it now.">Run on the simulator</button>
+      <div class="ibm" id="ibmTimetable"></div>
     </div>
     <div class="tt-card">
       <div class="ttbar">
@@ -104,15 +114,8 @@
     <p class="lede">Describe the courses that compete for two time slots. A Grover search on a quantum simulator finds the timetable where nothing clashes. Courses that share a doctor, student group or room get a clash rule.</p>
     <div class="setup">
       <div class="block">
-        <h3>Timetable</h3>
-        <div class="setup-row">
-          <div class="seg mode" role="group" aria-label="Which timetable">
-            <button type="button" id="modeExample" aria-pressed="true">Our example</button>
-            <button type="button" id="modeCustom" aria-pressed="false">Custom timetable</button>
-          </div>
-          <button class="link" id="reset" type="button">Reset</button>
-        </div>
-        <p class="hint" id="modeHint">The four bottleneck courses from the project.</p>
+        <h3>Suggestions</h3>
+        <p class="hint">Example / Custom, Reset and the Run buttons are on the Timetable tab.</p>
         <p class="memory"><span id="memoryText">Start typing a course or doctor to see suggestions.</span><button class="link" id="forget" type="button" hidden>Forget what I typed</button></p>
       </div>
       <div class="block">
@@ -156,14 +159,6 @@
           <label class="check" id="fixedRow"><input type="checkbox" id="showFixed"> Show the other classes in the week (grey, sample data)</label>
         </div>
 
-      <div class="block">
-          <h3><span class="n">04</span>Run</h3>
-          <p class="hint">The simulator re-runs on its own after every edit. For a real IBM chip, use the button under “On a real quantum computer”.</p>
-          <div class="runrow">
-            <button class="btn primary" id="runBtn" type="button">Run on the simulator</button>
-            <span class="hint" id="runInfo"></span>
-          </div>
-        </div>
     </div>
 
     <section class="result" id="result" aria-labelledby="result-h">
@@ -194,10 +189,7 @@
       </div>
     </div>
 
-    <div class="panel-head ibm-head" id="realChip">
-      <h2>On a real quantum computer</h2>
-      <div class="ibm" id="ibmAnalysis"></div>
-    </div>
+    <h2 id="realChip">On a real quantum computer</h2>
     <div class="hwlive" id="hwLive" hidden>
       <p class="jobstate" id="hwLiveState" aria-live="polite"></p>
       <div class="two hwcompare" id="hwCompare" hidden>

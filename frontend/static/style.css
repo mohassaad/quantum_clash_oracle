@@ -620,3 +620,16 @@ html{scroll-padding-bottom:var(--reserve)}
   html[data-side=rail] .tb-status{justify-content:center}
   html[data-side=rail] #sideStatusText{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 }
+
+/* Timetable tab: example/custom, Reset and the two Run buttons, right above the plan switcher */
+.actionbar{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-bottom:8px}
+.actionbar .seg.mode{margin:0}
+.actionbar .seg.mode button{padding:4px 11px;min-height:30px}
+.actionbar #reset{padding:4px 2px}
+.actionbar-sep{width:1px;height:22px;background:var(--line2);margin:0 4px}
+.actionbar .btn{min-height:32px;padding:4px 13px}
+.actionbar .ibm{justify-content:flex-start;max-width:none}
+.btn[aria-disabled=true]{background:var(--field);border-color:var(--line);color:var(--faint);cursor:not-allowed;font-weight:500}
+.ibm-state{font:500 12.5px var(--mono);color:var(--warn)}
+.ibm-state.done{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.ibm-state.error{color:var(--bad)}
