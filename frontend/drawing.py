@@ -86,6 +86,18 @@ def _store(key, png):
         _PENDING.pop(key, None)
 
 
+def register(key, spec):
+    """Remember a spec so GET /api/circuit/<key> can draw it later."""
+    _remember(key, spec)
+
+
+def ensure_key(key):
+    with _LOCK:
+        spec = _SPECS.get(key)
+    if spec is not None:
+        ensure(key, spec)
+
+
 def ensure(key, spec):
     """Make sure a drawing for this spec is ready or on its way (background)."""
     _remember(key, spec)

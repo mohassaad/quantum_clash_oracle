@@ -204,7 +204,7 @@ function maybeAutofill(i) {
 // ---------------------------------------------------------------- helpers
 const short = (c) => (c.short || "").trim() || (c.name || "").split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 6).toUpperCase() || "?";
 // each course keeps its colour when cards are reordered
-const color = (i) => D.colors[(S.courses[i]?.col ?? i) % D.colors.length];
+const color = (i) => `var(--k${(S.courses[i]?.col ?? i) % 6})`;      // theme-aware course colour
 const freeColour = () => { const used = new Set(S.courses.map((c) => c.col)); let k = 0; while (used.has(k)) k++; return k; };
 const slotName = (o) => `${o[0]} · Slot ${o[1]}`;
 const nPrefs = (r) => r.prefs.length + (r.prefs_b || []).length;
@@ -263,7 +263,8 @@ async function runSolve() {
   ctl = new AbortController();
   const t0 = performance.now();
   try {
-    const r = await fetch("/api/solve", { method: "POST", headers: { "Content-Type": "application/json" }, body: k, signal: ctl.signal });
+    const r = await fetch("/api/solve", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...body, theme: theme() }), signal: ctl.signal });       // theme: which drawing to start
     if (!r.ok) {
       let msg = `Server error ${r.status}`;
       try { msg = (await r.json()).error || msg; } catch (e) { /* not JSON */ }
@@ -592,7 +593,7 @@ function prefetch() {
   if (!LAZY.results) fetch("/api/results").then((r) => r.json()).then((d) => { LAZY.results = d; if (TAB.idx === 2) showResults(); }).catch(() => {});
   if (lastFinal) {
     getCurve(lastFinal).catch(() => {});
-    if (lastFinal.circuit) getCircuit(lastFinal.circuit.key).catch(() => {});
+    if (lastFinal.circuit) getCircuit(lastFinal.circuit.keys[theme()]).catch(() => {});
   }
 }
 
@@ -920,6 +921,7 @@ async function getCircuit(key) {
 
 async function showCircuit() {
   const r = R, c = r.circuit, box = $("#circuit");
+  const ckey = c && c.keys[theme()];
   if (!c) {
     box.classList.remove("redrawing");
     box.innerHTML = `<span class="hint">No rules or preferences, so there is no oracle to draw.</span>`;
@@ -934,10 +936,10 @@ async function showCircuit() {
     $("#circHint").textContent = `Hadamards, then ${c.rounds} × (oracle + diffuser), then measurement. `
       + `Qubits 0–${n - 1} are the courses${q > n ? `, ${n}–${q - 1} the rule checkers` : ""}. Scroll sideways to see it all.`;
   };
-  if (LAZY.circuits.has(c.key)) { done(LAZY.circuits.get(c.key)); return; }
+  if (LAZY.circuits.has(ckey)) { done(LAZY.circuits.get(ckey)); return; }
   box.classList.add("redrawing");                    // the previous drawing stays, dimmed
   $("#circHint").textContent = "Drawing the circuit for your change…";
-  try { done(await getCircuit(c.key)); }
+  try { done(await getCircuit(ckey)); }
   catch (e) { if (R === r) { box.classList.remove("redrawing"); box.innerHTML = `<span class="hint">${esc(e.message)}</span>`; } }
 }
 
@@ -1082,6 +1084,33 @@ async function showResults() {
   const table = (rows, cols) => rows.length ? `<table class="data"><thead><tr>${cols.map(([, h]) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${cols.map(([k]) => `<td>${esc(r[k])}</td>`).join("")}</tr>`).join("")}</tbody></table>` : "";
   $("#ledger").innerHTML = table(data.ledger, [["circuit", "Circuit"], ["qubits", "Qubits"], ["depth", "Depth"], ["cx", "CNOTs"], ["total_gates", "Gates"]]);
   $("#cost").innerHTML = table(data.cost, [["case", "Case"], ["n_valid", "Valid"], ["classical_checks", "Brute-force checks"], ["oracle_calls", "Oracle calls"], ["theory_success", "Theory success"]]);
+}
+
+// ---------------------------------------------------------------- theme (light |0>, dark |1>)
+const THEME_KEY = "tco.theme";
+const theme = () => (document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
+function storedTheme() { try { const t = localStorage.getItem(THEME_KEY); return t === "light" || t === "dark" ? t : null; } catch (e) { return null; } }
+
+function applyTheme(t, remember) {
+  document.documentElement.setAttribute("data-theme", t);
+  if (remember) { try { localStorage.setItem(THEME_KEY, t); } catch (e) { /* private mode: not remembered */ } }
+  syncThemeToggle();
+  $("#themeColor")?.setAttribute("content", t === "dark" ? "#060914" : "#f6f4ee");
+  if (TAB.idx === 1 && R && !R.pending) showCircuit();          // the circuit has a drawing per theme
+}
+
+function syncThemeToggle() {
+  const dark = theme() === "dark", sw = $("#themeToggle");
+  sw.setAttribute("aria-checked", dark);
+  sw.querySelector(".qs-ket").textContent = dark ? "|1⟩" : "|0⟩";
+}
+
+function initTheme() {
+  syncThemeToggle();
+  $("#themeColor")?.setAttribute("content", theme() === "dark" ? "#060914" : "#f6f4ee");
+  $("#themeToggle").addEventListener("click", () => applyTheme(theme() === "dark" ? "light" : "dark", true));
+  // follow the system setting until the user picks a theme
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => { if (!storedTheme()) applyTheme(e.matches ? "dark" : "light", false); });
 }
 
 // ---------------------------------------------------------------- tab bar (liquid glass)
@@ -1386,6 +1415,7 @@ async function start() {
   }
   loadMem();
   wire();
+  initTheme();
   initTabs(renderTab);
   loadDefaults();
   if (reduceMotion.matches) document.querySelector("svg.logo")?.pauseAnimations?.();   // electrons stay still
