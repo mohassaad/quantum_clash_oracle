@@ -14,7 +14,9 @@
   --ease:cubic-bezier(.2,.7,.2,1);
   /* the five elements kept from the original design (exact colours from main) */
   --title-hi:#3ee6ff;--title-glow:0 0 18px rgba(62,230,255,.55);
-  --logo-glow:drop-shadow(0 0 10px rgba(62,230,255,.35))}
+  --logo-glow:drop-shadow(0 0 10px rgba(62,230,255,.35));
+  --d0:#3ee6ff;--d1:#ff8a5c;--d2:#3cf5a6;--d3:#ffd166;--d4:#b98bff;--d5:#ff5fd2;       /* answer digits, one per course */
+  --digit-glow:0 0 18px color-mix(in srgb,var(--c) 70%,transparent),0 0 4px color-mix(in srgb,var(--c) 60%,transparent)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;background:var(--bg)}
@@ -46,7 +48,8 @@ h3{font:600 13px/1.3 var(--sans);text-transform:uppercase;letter-spacing:.08em;c
 .bits .ket{color:var(--faint);font-weight:300}
 .bits .digits{display:inline-flex;vertical-align:top}
 .bits .ket{display:inline-block;vertical-align:top}
-.dg{display:inline-block;height:1.05em;overflow:hidden;vertical-align:top;transition:opacity 200ms var(--ease),transform 200ms var(--ease)}
+.dg{display:inline-block;height:1.05em;vertical-align:top;transition:opacity 200ms var(--ease),transform 200ms var(--ease);
+  clip-path:inset(0 -28px);color:var(--c,var(--accent));text-shadow:var(--digit-glow)}   /* multicolour digits kept from the original; the clip hides the other reel rows but not the glow */
 .dg.enter{opacity:0;transform:translate3d(0,.35em,0)}
 .reel{display:flex;flex-direction:column;will-change:transform;transform:translate3d(0,calc(var(--b,0) * -1.05em),0);
   transition:transform 200ms cubic-bezier(.2,.75,.25,1) var(--d,0ms)}
