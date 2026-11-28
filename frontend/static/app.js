@@ -251,6 +251,14 @@ function solve(note) {
   timer = setTimeout(runSolve, 250);
 }
 
+// pending (Grover still running) or stale (error): shown on the timetable and in Analysis
+function viewState(state) {
+  for (const el of [$("#result"), $("#ttView")]) {
+    el.classList.toggle("pending", state === "pending");
+    el.classList.toggle("stale", state === "stale");
+  }
+}
+
 function cacheSet(k, data) {
   CACHE.set(k, data);
   if (CACHE.size > 120) CACHE.delete(CACHE.keys().next().value);
@@ -279,8 +287,9 @@ async function runSolve() {
     if (e.name === "AbortError" || id !== reqId) return;
     $("#error").hidden = false;
     $("#error").textContent = e.message;
-    $("#result").classList.add("stale");
-    $("#result").classList.remove("pending");
+    viewState("stale");
+    $("#pill").textContent = `Not updated: ${e.message}`;          // the header status shows it on every tab
+    $("#pill").style.setProperty("--p", "var(--bad)");
     $("#answer").classList.remove("pending");
     setStatus("err", "Not updated: fix the problem shown below");
   }
@@ -289,7 +298,7 @@ async function runSolve() {
 function applyResult(data, ms) {
   prevR = lastFinal; R = data; lastFinal = data;
   $("#error").hidden = true;
-  $("#result").classList.remove("stale", "pending");
+  viewState(null);
   $("#answer").classList.remove("pending");
   renderResult();
   toastForResult(R);
@@ -353,7 +362,7 @@ function preview() {
   const L = localResult();
   if (!L) return;
   R = L;
-  $("#result").classList.add("pending");
+  viewState("pending");
   $("#answer").classList.add("pending");
   renderResult();
   if (TAB.idx === 1) { renderOracle(); $("#circuit").classList.add("redrawing"); }
@@ -1536,7 +1545,7 @@ function loadDefaults(mode = "example") {
   $("#modeCustom").setAttribute("aria-pressed", mode === "custom");
   $("#modeHint").textContent = mode === "custom"
     ? "Your own timetable: name each course and give its doctor, student group and room. Courses that share one of them get a clash rule."
-    : "The four bottleneck courses from the project. Edit anything, or start a custom timetable.";
+    : "The four bottleneck courses from the project.";
   const opts = D.days.flatMap((d) => D.slots.map((s, k) => `<option value="${d}|${k + 1}" title="${s.time}">${d} · ${s.label} · ${s.time.split("–")[0]}</option>`)).join("");
   for (const b of [0, 1]) { $("#opt" + b).innerHTML = opts; $("#opt" + b).value = S.options[b].join("|"); }
   $("#roundsAuto").setAttribute("aria-pressed", "true"); $("#roundsManual").setAttribute("aria-pressed", "false"); $("#stepper").hidden = true;
