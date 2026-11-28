@@ -525,7 +525,7 @@ html{scroll-padding-bottom:var(--reserve)}
    The logo and title at the top, the tabs in the middle, the theme switch at the bottom.
    The liquid-glass pill and its lens stay for phone-size screens only.
    ====================================================================== */
-.tb-foot,.tb-top{display:none}
+.tb-foot,.tb-top,.tb-rowbadge{display:none}
 @media (min-width:900px){
   :root{--side-w:240px;--reserve:28px;--row-h:46px}
   body{padding-left:var(--side-w)}
@@ -537,16 +537,21 @@ html{scroll-padding-bottom:var(--reserve)}
   .tb-top .brand .logo{width:40px}
   .tb-top .brand h1{font-size:20px;line-height:1.12}
   .head .headbar{justify-content:flex-start}
-  .tb-tabs{position:static;display:flex;flex-direction:column;gap:2px;padding:0}
-  .tb-tab{flex:none;flex-direction:row;justify-content:flex-start;gap:22px;height:var(--row-h);padding:0 14px;border-radius:10px;
-    font:500 14.5px/1 var(--sans);letter-spacing:0;color:var(--ink)}
-  .tb-tab:hover{background:var(--line)}
+  /* the tabs: large rows, centred in the free height */
+  .tb-tabs{position:static;display:flex;flex-direction:column;gap:8px;padding:0;margin-block:auto}
+  .tb-tab{flex:none;flex-direction:row;justify-content:flex-start;gap:16px;height:52px;padding:0 14px 0 16px;border-radius:12px;
+    font:500 16px/1 var(--sans);letter-spacing:0;color:var(--ink2)}
+  .tb-tab svg{width:24px;height:24px;flex:none}
+  .tb-tab:hover{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
   .tb-tab[aria-selected=true],.tb-tab.under{color:var(--ink)}
-  .tb-tab[aria-selected=true]{background:var(--accent-soft);font-weight:600}
+  .tb-tab[aria-selected=true]{background:color-mix(in srgb,var(--accent) 22%,var(--bg));font-weight:600}
+  .tb-tab[aria-selected=true]:hover{background:color-mix(in srgb,var(--accent) 26%,var(--bg))}
   .tb-tab[aria-selected=true] svg{color:var(--accent)}
-  .tb-tab:focus-visible{outline-offset:-2px}
-  .tb-badges{position:absolute;inset:0}
-  .tb-badge{top:calc(16px + var(--i) * (var(--row-h) + 2px) + 7px);left:44px;box-shadow:0 0 0 2px var(--bg)}
+  .tb-tab:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  .tb-badges{display:none}
+  .tb-rowbadge{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;display:grid;place-items:center;
+    background:var(--bad);color:#fff;font:600 11.5px/1 var(--sans);font-variant-numeric:tabular-nums}
+  .tb-rowbadge[hidden]{display:none!important}
   .tb-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:auto;padding:14px 8px 4px 14px;border-top:1px solid var(--line)}
   .tb-foot-label{font-size:13px;color:var(--mute)}
   .toast{left:calc(50% + var(--side-w) / 2);bottom:calc(18px + env(safe-area-inset-bottom))}
