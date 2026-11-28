@@ -25,6 +25,32 @@ MAX_QUBITS = 16          # decision + checker qubits; keeps the simulation fast
 # same time on different threads. Every Qiskit call from the front end holds this lock.
 QISKIT_LOCK = threading.RLock()
 
+_SIM = None
+
+
+def simulator():
+    """One shared AerSimulator whose transpiler target is built once.
+    grover.run() transpiles for the backend on every call; rebuilding Aer's target each time
+    cost ~150 ms per solve. Same simulator, same counts, about 5x faster."""
+    global _SIM
+    if _SIM is None:
+        try:
+            from qiskit_aer import AerSimulator
+        except ImportError:
+            return None
+
+        class _CachedTargetSim(AerSimulator):
+            _cached_target = None
+
+            @property
+            def target(self):
+                if _CachedTargetSim._cached_target is None:
+                    _CachedTargetSim._cached_target = super().target
+                return _CachedTargetSim._cached_target
+
+        _SIM = _CachedTargetSim()
+    return _SIM
+
 
 def normalize_rules(rules):
     """Sorted, de-duplicated (i, j) pairs with i < j."""
@@ -92,7 +118,7 @@ def solve(n, rules, prefs=(), shots=1024, rounds=None, seed=None, names=None, pr
         best_k = optimal_rounds(len(valid), n_states)
         k = best_k if rounds is None else int(rounds)
         with QISKIT_LOCK:
-            counts = run(build(n, rules, prefs, k, prefs_b=prefs_b), shots=shots, seed=seed)
+            counts = run(build(n, rules, prefs, k, prefs_b=prefs_b), shots=shots, seed=seed, backend=simulator())
         result.update(counts=counts, rounds=k, best_rounds=best_k,
                       success_rate=success_rate(counts, valid),
                       theory=success_probability(k, len(valid), n_states))

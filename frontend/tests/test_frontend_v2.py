@@ -56,3 +56,32 @@ def test_course_can_prefer_slot_b(client, example):
     assert both.status_code == 400
     circ = client.post("/api/circuit", json={**example, "prefs": [], "prefs_b": [0]})
     assert circ.status_code == 200 and circ.headers["X-Rounds"] == "3"
+
+
+def test_solve_is_cached_and_curve_is_lazy(client, example):
+    body = {**example, "curve": False}
+    a = client.post("/api/solve", json=body).get_json()
+    b = client.post("/api/solve", json=body).get_json()
+    assert a == b and a["curve"] is None and a["key"]
+    from frontend import service
+    assert service.SOLVE_CACHE.peek(a["key"]) is not None
+    curve = client.post("/api/curve", json=body).get_json()["curve"]
+    assert curve[0]["k"] == 0 and curve[3]["p"] > 0.9                   # stage 2: best after 3 rounds
+    assert client.post("/api/solve", json=example).get_json()["curve"] == curve   # old callers still get it
+
+
+def test_circuit_by_key(client, example):
+    r = client.post("/api/solve", json={**example, "curve": False}).get_json()
+    assert r["circuit"]["rounds"] == 3
+    png = client.get(f"/api/circuit/{r['circuit']['key']}")
+    assert png.status_code == 200 and png.data[:4] == b"\x89PNG"
+    same = client.post("/api/solve", json={**example, "curve": False, "seed": 99, "shots": 512}).get_json()
+    assert same["circuit"]["key"] == r["circuit"]["key"]                # shots and seed do not change the drawing
+    assert client.get("/api/circuit/0000000000000000").status_code == 404
+
+
+def test_page_embeds_defaults_and_precomputed_result(client):
+    from frontend import service
+    service.warm_up()
+    html = client.get("/").get_data(as_text=True)
+    assert '<script id="boot" type="application/json">' in html and '"answer": "0110"' in html.replace('":"', '": "')

@@ -8,13 +8,17 @@ service.py  --  everything the web API does, as plain functions (testable withou
   hardware_run(p, n)    submit the problem to a real IBM chip (async, see hardware_jobs.py)
 """
 import csv
+import hashlib
 import io
 import json
+import threading
+from collections import OrderedDict
 from pathlib import Path
 
 from backend.interference import interference_table
 from backend.rules import FALLBACK_5Q, classical_valid_plans
 
+from frontend import drawing
 from frontend import hardware_jobs as hj
 from frontend import sample_week as sw
 from frontend import solver_api as api
@@ -26,6 +30,54 @@ MAX_TEXT = 60
 
 class ProblemError(ValueError):
     """The request describes a problem we cannot solve; the message is shown to the user."""
+
+
+class _LRU:
+    """Small thread-safe cache. Same problem -> same answer (the seed is part of the problem)."""
+
+    def __init__(self, size):
+        self.size, self.data, self.lock = size, OrderedDict(), threading.Lock()
+        self.inflight = {}
+
+    def get_or_compute(self, key, compute):
+        with self.lock:
+            if key in self.data:
+                self.data.move_to_end(key)
+                return self.data[key]
+            ev = self.inflight.get(key)
+            owner = ev is None
+            if owner:
+                ev = self.inflight[key] = threading.Event()
+        if not owner:                        # the same problem is already being solved: wait for it
+            ev.wait(30)
+            with self.lock:
+                if key in self.data:
+                    return self.data[key]
+        try:
+            value = compute()
+            with self.lock:
+                self.data[key] = value
+                self.data.move_to_end(key)
+                while len(self.data) > self.size:
+                    self.data.popitem(last=False)
+            return value
+        finally:
+            if owner:
+                with self.lock:
+                    self.inflight.pop(key, None)
+                ev.set()
+
+    def peek(self, key):
+        with self.lock:
+            return self.data.get(key)
+
+
+SOLVE_CACHE = _LRU(256)
+CURVE_CACHE = _LRU(128)
+
+
+def problem_key(p):
+    return hashlib.sha1(json.dumps(p, sort_keys=True, default=list).encode()).hexdigest()[:16]
 
 
 # ---------------------------------------------------------------------------
@@ -100,6 +152,7 @@ def parse_problem(data):
         "shots": shots,
         "seed": int(data.get("seed") or 7),
         "show_fixed": bool(data.get("show_fixed", False)),
+        "curve": bool(data.get("curve", True)),       # the page asks for the curve separately (lazy)
     }
 
 
@@ -129,6 +182,11 @@ def all_plans(n):
 # Solve
 # ---------------------------------------------------------------------------
 def solve_problem(p):
+    """Cached by a hash of the whole problem (seed included, so results are identical)."""
+    return SOLVE_CACHE.get_or_compute(problem_key(p), lambda: _solve(p))
+
+
+def _solve(p):
     courses, options, prefs, prefs_b = p["courses"], p["options"], p["prefs"], p["prefs_b"]
     n = len(courses)
     rules = active_rules(p)
@@ -158,14 +216,13 @@ def solve_problem(p):
         entries = tt.place(courses, plan, options, fixed)
         plans[plan] = [[i, j, why] for i, j, why in tt.find_clashes(entries)]
 
-    curve = None
-    if res["valid"] and (pairs or prefs or prefs_b):
-        oracle = api.make_oracle(n, pairs, prefs, prefs_b)
-        with api.QISKIT_LOCK:
-            rows = interference_table(oracle, max_rounds=max(2 * res["best_rounds"] + 2, res["rounds"]),
-                                      n_decision=n, n_qubits=n + len(pairs))
-        curve = [{"k": r["rounds"], "p": round(float(r["p_success"]), 4), "theory": round(float(r["p_theory"]), 4)}
-                 for r in rows]
+    curve = curve_for(p, res) if p["curve"] else None
+    spec = circuit_spec(p, pairs)
+    circuit = None
+    if spec:
+        key = drawing.spec_key(spec)
+        drawing.ensure(key, spec)            # start drawing in the background right away
+        circuit = {"key": key, "rounds": spec["rounds"]}
 
     return {
         "stage": 2 if prefs or prefs_b else 1,
@@ -193,7 +250,43 @@ def solve_problem(p):
         "fixed": fixed,
         "plans": plans,
         "curve": curve,
+        "circuit": circuit,
+        "key": problem_key(p),
     }
+
+
+def curve_for(p, res=None):
+    """Exact probability of a valid plan after k = 0.. rounds (statevector). Slow-ish, so the page
+    loads it lazily (Analysis tab) and it is cached by the oracle it depends on."""
+    n, prefs, prefs_b = len(p["courses"]), p["prefs"], p["prefs_b"]
+    pairs = _on_pairs(active_rules(p))
+    if not (pairs or prefs or prefs_b):
+        return None
+    valid, _ = classical_valid_plans(pairs, prefer_0=prefs, n_decision=n, prefer_1=prefs_b)
+    if not valid:
+        return None
+    from backend.grover import optimal_rounds
+    best = optimal_rounds(len(valid), 2 ** n)
+    k = best if p["rounds"] is None else p["rounds"]
+    max_rounds = max(2 * best + 2, k)
+    key = json.dumps([n, pairs, prefs, prefs_b, max_rounds])
+
+    def compute():
+        oracle = api.make_oracle(n, pairs, prefs, prefs_b)
+        with api.QISKIT_LOCK:
+            rows = interference_table(oracle, max_rounds=max_rounds, n_decision=n, n_qubits=n + len(pairs))
+        return [{"k": r["rounds"], "p": round(float(r["p_success"]), 4), "theory": round(float(r["p_theory"]), 4)}
+                for r in rows]
+    return CURVE_CACHE.get_or_compute(key, compute)
+
+
+def circuit_spec(p, pairs=None):
+    """What the full-circuit drawing depends on (shots and seed do not matter)."""
+    pairs = _on_pairs(active_rules(p)) if pairs is None else pairs
+    if not pairs and not p["prefs"] and not p["prefs_b"]:
+        return None
+    return {"n": len(p["courses"]), "pairs": [list(x) for x in pairs], "prefs": list(p["prefs"]),
+            "prefs_b": list(p["prefs_b"]), "rounds": circuit_rounds(p)}
 
 
 def circuit_rounds(p):
@@ -210,27 +303,16 @@ def circuit_rounds(p):
 
 def circuit_png(p):
     """The full Grover circuit (H, rounds x (oracle + diffuser), measure), drawn by Qiskit, as PNG bytes."""
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
     n = len(p["courses"])
     pairs = _on_pairs(active_rules(p))
-    if not pairs and not p["prefs"] and not p["prefs_b"]:
-        raise ProblemError("no rules and no preferences: there is no oracle to draw")
     try:
         api.check_size(n, pairs, p["prefs"], p["prefs_b"])
     except ValueError as e:
         raise ProblemError(str(e))
-    rounds = circuit_rounds(p)
-    with api.QISKIT_LOCK:
-        qc = api.build(n, pairs, p["prefs"], rounds, measure=True, barriers=True, prefs_b=p["prefs_b"])
-        fig = qc.draw("mpl", fold=-1, style="bw")
-        buf = io.BytesIO()
-        dpi = 90 if qc.size() < 400 else 60
-        fig.savefig(buf, format="png", dpi=dpi, bbox_inches="tight", transparent=True)
-        plt.close(fig)
-    return buf.getvalue()
+    spec = circuit_spec(p, pairs)
+    if spec is None:
+        raise ProblemError("no rules and no preferences: there is no oracle to draw")
+    return drawing.png_now(drawing.spec_key(spec), spec)
 
 
 # ---------------------------------------------------------------------------
@@ -310,7 +392,31 @@ def defaults():
                    "max_qubits": api.MAX_QUBITS},
         "colors": tt.COLORS,
         "catalog": catalog(),
+        "fixed": sw.FIXED_CLASSES,
     }
+
+
+def default_payload():
+    """Exactly what the page sends for the example on first load (so the cache key matches)."""
+    return {"courses": [{f: c.get(f, "") for f in TEXT_FIELDS} for c in sw.DEFAULT_COURSES],
+            "options": [list(o) for o in sw.DEFAULT_OPTIONS], "prefs": list(sw.DEFAULT_PREFS), "prefs_b": [],
+            "disabled": [], "extra": [], "rounds": None, "shots": 1024, "seed": 7, "show_fixed": False,
+            "curve": False}
+
+
+def warm_up():
+    """Solve the default problem and draw its circuit and curve, so the first visit is instant."""
+    p = parse_problem(default_payload())
+    r = solve_problem(p)
+    if r["circuit"]:
+        drawing.ensure(r["circuit"]["key"], circuit_spec(p))
+    curve_for(p)
+    return r
+
+
+def boot_result():
+    """The default result if it is already computed (embedded in the page), else None."""
+    return SOLVE_CACHE.peek(problem_key(parse_problem(default_payload())))
 
 
 def catalog():
