@@ -113,11 +113,8 @@ h3{font:600 13px/1.3 var(--sans);text-transform:uppercase;letter-spacing:.08em;c
 
 /* course entries: a coloured hairline marker, no card */
 .course:focus-within{z-index:5}
-.courses-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 32px;margin-top:12px;border-top:1px solid var(--line);padding-top:6px}
 .course{position:relative;padding:12px 0 14px 16px}
 .course::before{content:"";position:absolute;left:0;top:14px;bottom:16px;width:3px;background:var(--c)}
-.courses-foot{display:flex;justify-content:space-between;align-items:baseline;gap:8px 24px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:4px 0 12px;margin-bottom:8px}
-.courses-foot .memory{margin:0}
 .course-top{display:flex;gap:8px;align-items:center}
 .course-top .acwrap{flex:1}
 .course-top input.name{width:100%;font-weight:500}
@@ -224,9 +221,6 @@ button{font:inherit;cursor:pointer;color:var(--ink)}
 .card{padding:18px 0 4px;border-top:1px solid var(--line);margin-bottom:22px}
 .tt-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px}
 .tt-top h3{margin:0}
-.showing{font-size:14px;margin-bottom:10px;color:var(--ink2)}
-.showing b{font-family:var(--mono);font-weight:500;color:var(--ink)}
-.showing .link{padding:0 4px}
 .plans{display:flex;flex-wrap:wrap;gap:2px 14px;margin-bottom:14px;align-items:baseline}
 .plan{background:none;border:0;border-bottom:1px solid transparent;padding:2px 0;font-size:13px;font-variant-numeric:tabular-nums;color:var(--mute);border-radius:0}
 .plan b{font:500 13px var(--mono);color:var(--ink2)}
@@ -251,15 +245,11 @@ table.week{border-collapse:collapse;width:100%;min-width:660px;table-layout:fixe
 .class.fx{--c:var(--fixed)}
 .class.fx b{color:var(--mute);font-weight:500}
 .class.bad b{color:var(--bad)}
-.why{font-size:12px;color:var(--bad);margin-top:2px}
 .ttlist{display:none}
 .ttday{font:500 18px var(--serif);margin:16px 0 4px}
 .slotrow{display:grid;grid-template-columns:74px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line)}
 .slotrow .t{font-size:12px;color:var(--mute);font-family:var(--mono)}
 @media (max-width:640px){.tt-grid{display:none}.ttlist{display:block}}
-.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--mute);margin-top:12px}
-.legend span{display:inline-flex;align-items:center;gap:6px}
-.sw{width:3px;height:12px;background:var(--c);display:inline-block}
 
 .hbars{display:grid;gap:4px}
 .hbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;font-size:13px}
@@ -499,3 +489,32 @@ html.vt-theme::view-transition-new(shot-noise),html.vt-theme::view-transition-ol
 :root{--reserve:calc(118px + env(safe-area-inset-bottom))}
 .panel{padding-bottom:var(--reserve)}
 html{scroll-padding-bottom:var(--reserve)}
+
+/* ---------------------------------------------------------------- Timetable tab: one screen
+   chips, then the plan switcher, then the grid. On desktop the tab is exactly the window
+   minus the header, and the grid's rows share the height that is left (no page scroll). */
+.ttview{display:flex;flex-direction:column}
+.tt-card{display:flex;flex-direction:column;min-height:0}
+.ttbar{display:flex;justify-content:space-between;align-items:center;gap:8px 18px;flex-wrap:wrap;margin-bottom:8px}
+.ttbar .plans{margin:0;flex:1 1 auto;min-width:0}
+.ttbar .switcher{flex-wrap:nowrap;min-width:0}
+.ttbar .switcher select{max-width:330px}
+.ttbar .planclash{margin:0 0 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:13px}
+.ttbar .view span{font-size:12px}
+.ttbar .view select{max-width:170px}
+.week th{padding:6px 8px}
+.week td{height:auto;padding:4px 6px}
+.week td.t{font-size:11.5px}
+.week td.t b{font-size:13.5px}
+.class{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px;padding:1px 0 1px 7px;font-size:12.5px;line-height:1.35}
+.class b{display:inline;font-size:12.5px}
+.class i{margin-left:6px;font-size:11.5px}
+.optmark{margin-bottom:2px;font-size:10px}
+@media (min-width:900px) and (min-height:560px){
+  #panel-timetable{height:calc(100dvh - var(--head-h,73px));padding-top:14px;overflow:hidden}
+  #panel-timetable>.wrap{height:100%}
+  .tt-card{flex:1}
+  #timetable{flex:1;min-height:0;display:flex;flex-direction:column}
+  #timetable .tt-grid{flex:1;min-height:0;overflow:auto}
+  table.week{height:100%}
+}
