@@ -200,7 +200,9 @@ function maybeAutofill(i) {
 
 // ---------------------------------------------------------------- helpers
 const short = (c) => (c.short || "").trim() || (c.name || "").split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 6).toUpperCase() || "?";
-const color = (i) => D.colors[i % D.colors.length];
+// each course keeps its colour when cards are reordered
+const color = (i) => D.colors[(S.courses[i]?.col ?? i) % D.colors.length];
+const freeColour = () => { const used = new Set(S.courses.map((c) => c.col)); let k = 0; while (used.has(k)) k++; return k; };
 const slotName = (o) => `${o[0]} · Slot ${o[1]}`;
 const nPrefs = (r) => r.prefs.length + (r.prefs_b || []).length;
 const slotTime = (s) => D.slots[s - 1].time;
@@ -282,8 +284,10 @@ function setStatus(kind, text) {
 // ---------------------------------------------------------------- problem panel
 function renderCourses() {
   $("#courses").innerHTML = S.courses.map((c, i) => `
-    <div class="course" style="--c:${color(i)}">
+    <div class="course" style="--c:${color(i)}" data-ci="${i}">
       <div class="course-top">
+        <button type="button" class="handle" data-drag="${i}" aria-label="Move ${esc(short(c))}: drag to reorder or onto the timetable; arrow keys reorder"
+          title="Drag to reorder, or drop on a timetable cell to make it Slot A or B"><svg viewBox="0 0 10 16" aria-hidden="true"><circle cx="2.5" cy="3" r="1.3"/><circle cx="7.5" cy="3" r="1.3"/><circle cx="2.5" cy="8" r="1.3"/><circle cx="7.5" cy="8" r="1.3"/><circle cx="2.5" cy="13" r="1.3"/><circle cx="7.5" cy="13" r="1.3"/></svg></button>
         <span class="acwrap"><input type="text" class="name" data-i="${i}" data-f="name" value="${esc(c.name)}" aria-label="Course name" maxlength="60"
           data-ac role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" spellcheck="false"></span>
         <input type="text" class="short" data-i="${i}" data-f="short" value="${esc(c.short)}" aria-label="Short name" placeholder="Short" maxlength="12">
@@ -353,6 +357,119 @@ function removeCourse(i) {
   renderCourses();
   solve("Removed a course");
 }
+
+// ---------------------------------------------------------------- moving courses (reorder, drop on the timetable)
+function moveCourse(from, to) {
+  if (from === to || to < 0 || to >= S.courses.length) return false;
+  const order = S.courses.map((_, i) => i);
+  order.splice(to, 0, order.splice(from, 1)[0]);
+  const newIndex = new Map(order.map((old, k) => [old, k]));
+  const remap = (list) => list.map(([a, b]) => { const x = newIndex.get(a), y = newIndex.get(b); return [Math.min(x, y), Math.max(x, y)]; });
+  S.courses = order.map((old) => S.courses[old]);
+  S.disabled = remap(S.disabled);
+  S.extra = remap(S.extra);
+  return true;
+}
+
+function setCandidate(bit, day, slot) {
+  const other = S.options[1 - bit];
+  if (other[0] === day && other[1] === slot) S.options[1 - bit] = [...S.options[bit]];   // dropped on the other slot: swap
+  S.options[bit] = [day, slot];
+  for (const b of [0, 1]) $("#opt" + b).value = S.options[b].join("|");
+  renderCourses();
+  solve(`${slotName(S.options[bit])} is now Slot ${"AB"[bit]}`);
+}
+
+const DRAG = { on: false };
+function dragStart(ev, i) {
+  const card = ev.target.closest(".course");
+  Object.assign(DRAG, { on: false, i, id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, card, ghost: null, target: null, raf: 0, x: ev.clientX, y: ev.clientY });
+  ev.target.closest(".handle").setPointerCapture(ev.pointerId);
+}
+function dragBegin() {
+  const c = S.courses[DRAG.i];
+  const g = document.createElement("div");
+  g.className = "drag-ghost";
+  g.style.setProperty("--c", color(DRAG.i));
+  g.innerHTML = `<b>${esc(c.name || short(c))}</b><span>Drop on a course to reorder, or on a timetable cell</span>`;
+  document.body.appendChild(g);
+  DRAG.ghost = g; DRAG.on = true;
+  DRAG.card.classList.add("dragging");
+  document.body.classList.add("is-dragging");
+}
+function dragClearTarget() {
+  document.querySelectorAll(".drop-before,.drop-after,.drop-cell").forEach((e) => e.classList.remove("drop-before", "drop-after", "drop-cell"));
+}
+function dragFrame() {
+  DRAG.raf = 0;
+  if (!DRAG.on) return;
+  DRAG.ghost.style.transform = `translate3d(${DRAG.x + 14}px,${DRAG.y + 10}px,0)`;
+  const el = document.elementFromPoint(DRAG.x, DRAG.y);
+  const card = el?.closest("#courses .course"), cell = el?.closest("td[data-cell]");
+  dragClearTarget();
+  DRAG.target = null;
+  if (card && card !== DRAG.card) {
+    const r = card.getBoundingClientRect(), after = DRAG.x > r.left + r.width / 2;
+    card.classList.add(after ? "drop-after" : "drop-before");
+    DRAG.target = { kind: "course", i: +card.dataset.ci, after };
+  } else if (cell) {
+    cell.classList.add("drop-cell");
+    DRAG.target = { kind: "cell", cell };
+  }
+  // scroll the page when the pointer is near the top or bottom edge
+  const edge = 70, dy = DRAG.y < edge ? -12 : DRAG.y > innerHeight - edge ? 12 : 0;
+  if (dy) { scrollBy(0, dy); DRAG.raf = requestAnimationFrame(dragFrame); }
+}
+function dragMove(ev) {
+  if (ev.pointerId !== DRAG.id || DRAG.i === undefined) return;
+  DRAG.x = ev.clientX; DRAG.y = ev.clientY;
+  if (!DRAG.on && Math.hypot(ev.clientX - DRAG.x0, ev.clientY - DRAG.y0) > 4) dragBegin();
+  if (DRAG.on && !DRAG.raf) DRAG.raf = requestAnimationFrame(dragFrame);
+}
+function dragEnd(ev, cancel = false) {
+  if (DRAG.i === undefined || (ev && ev.pointerId !== DRAG.id)) return;
+  cancelAnimationFrame(DRAG.raf);
+  const { on, target, i } = DRAG;
+  DRAG.ghost?.remove();
+  DRAG.card?.classList.remove("dragging");
+  document.body.classList.remove("is-dragging");
+  dragClearTarget();
+  Object.assign(DRAG, { on: false, i: undefined, ghost: null });
+  if (!on || cancel || !target) return;
+  if (target.kind === "course") {
+    let to = target.i + (target.after ? 1 : 0);
+    if (i < to) to -= 1;
+    const name = short(S.courses[i]);
+    if (moveCourse(i, to)) { renderCourses(); solve(`Moved ${name} to position ${to + 1}`); }
+  } else {
+    const [day, slot] = target.cell.dataset.cell.split("|");
+    askSlot(target.cell, day, +slot, S.courses[i]);
+  }
+}
+
+function askSlot(cell, day, slot, course) {
+  closeAsk();
+  const r = cell.getBoundingClientRect();
+  const pop = document.createElement("div");
+  pop.className = "ask"; pop.id = "ask"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Use this cell as a candidate slot");
+  const isA = S.options[0][0] === day && S.options[0][1] === slot, isB = S.options[1][0] === day && S.options[1][1] === slot;
+  pop.innerHTML = `<p><b>${esc(day)} · Slot ${slot}</b> for ${esc(short(course))}. The two slots are shared by every course, so this cell becomes:</p>
+    <div class="ask-row"><button type="button" class="btn" data-bit="0" ${isA ? "disabled" : ""}>Slot A${isA ? " (already)" : ""}</button>
+    <button type="button" class="btn" data-bit="1" ${isB ? "disabled" : ""}>Slot B${isB ? " (already)" : ""}</button>
+    <button type="button" class="link" data-bit="x">Cancel</button></div>`;
+  document.body.appendChild(pop);
+  const w = pop.offsetWidth, h = pop.offsetHeight;
+  pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
+  pop.style.top = (r.bottom + h + 8 < innerHeight - 120 ? r.bottom + 6 : Math.max(8, r.top - h - 6)) + "px";
+  pop.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-bit]");
+    if (!b) return;
+    closeAsk();
+    if (b.dataset.bit !== "x") setCandidate(+b.dataset.bit, day, slot);
+  });
+  pop.querySelector("button:not([disabled])")?.focus();
+}
+function closeAsk() { $("#ask")?.remove(); }
 
 // ---------------------------------------------------------------- result
 function renderResult() {
@@ -519,7 +636,10 @@ function renderTimetable() {
   let grid = `<div class="scroll tt-grid"><table class="week"><thead><tr><th class="t"></th>${D.days.map((d) => `<th>${d}</th>`).join("")}</tr></thead><tbody>`;
   D.slots.forEach((s, k) => {
     grid += `<tr><td class="t"><b>${esc(s.label)}</b>${esc(s.time)}</td>`;
-    for (const d of D.days) grid += `<td class="${hot.has(d + (k + 1)) ? "hot" : cand.has(d + (k + 1)) ? "cand" : ""}">${cell(d, k + 1)}</td>`;
+    for (const d of D.days) {
+      const opt = R.options.findIndex((o) => o[0] === d && o[1] === k + 1);
+      grid += `<td class="${hot.has(d + (k + 1)) ? "hot" : cand.has(d + (k + 1)) ? "cand" : ""}" data-cell="${d}|${k + 1}">${opt >= 0 ? `<span class="optmark">Slot ${"AB"[opt]}</span>` : ""}${cell(d, k + 1)}</td>`;
+    }
     grid += "</tr>";
   });
   grid += "</tbody></table></div>";
@@ -935,6 +1055,27 @@ function wire() {
       solve(`Undid the fill for ${name}`);
     }
   });
+  $("#courses").addEventListener("pointerdown", (ev) => {
+    const h = ev.target.closest("[data-drag]");
+    if (h && ev.button === 0) { ev.preventDefault(); dragStart(ev, +h.dataset.drag); }
+  });
+  $("#courses").addEventListener("pointermove", dragMove);
+  $("#courses").addEventListener("pointerup", (ev) => dragEnd(ev));
+  $("#courses").addEventListener("pointercancel", (ev) => dragEnd(ev, true));
+  $("#courses").addEventListener("keydown", (ev) => {
+    const h = ev.target.closest("[data-drag]");
+    if (!h) return;
+    const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[ev.key];
+    if (!d) return;
+    ev.preventDefault();
+    const i = +h.dataset.drag, name = short(S.courses[i]);
+    if (moveCourse(i, i + d)) {
+      renderCourses(); solve(`Moved ${name} to position ${i + d + 1}`);
+      document.querySelector(`[data-drag="${i + d}"]`)?.focus();
+    }
+  });
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { if (DRAG.on) dragEnd(null, true); closeAsk(); } });
+  document.addEventListener("pointerdown", (ev) => { if (!ev.target.closest("#ask")) closeAsk(); });
   $("#forget").addEventListener("click", () => {
     MEM = { courses: [], lecturer: [], group: [], room: [] };
     saveMem();
@@ -943,7 +1084,7 @@ function wire() {
   $("#addCourse").addEventListener("click", () => {
     if (S.courses.length >= D.limits.max_courses) return;
     const n = S.courses.length + 1;
-    S.courses.push({ name: `Course ${n}`, short: "", lecturer: "", group: "", room: "", pref: "" });
+    S.courses.push({ name: `Course ${n}`, short: "", lecturer: "", group: "", room: "", pref: "", col: freeColour() });
     renderCourses();
     solve("Added a course");
     const inputs = document.querySelectorAll("#courses .name");
@@ -1020,12 +1161,12 @@ function wire() {
 }
 
 function blankCourses(n) {
-  return Array.from({ length: n }, (_, i) => ({ name: `Course ${i + 1}`, short: "", lecturer: "", group: "", room: "", pref: "" }));
+  return Array.from({ length: n }, (_, i) => ({ name: `Course ${i + 1}`, short: "", lecturer: "", group: "", room: "", pref: "", col: i }));
 }
 
 function loadDefaults(mode = "example") {
   S.mode = mode;
-  S.courses = mode === "custom" ? blankCourses(3) : D.courses.map((c) => ({ ...c, pref: c.prefer_slot || "" }));
+  S.courses = mode === "custom" ? blankCourses(3) : D.courses.map((c, i) => ({ ...c, pref: c.prefer_slot || "", col: i }));
   S.options = D.options.map((o) => [...o]);
   S.disabled = []; S.extra = []; S.autoRounds = true; S.rounds = 2; S.shots = 1024; S.seed = 7; S.showFixed = false; S.view = "all"; S.shown = null;
   $("#modeExample").setAttribute("aria-pressed", mode !== "custom");
