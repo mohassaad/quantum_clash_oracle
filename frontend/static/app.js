@@ -449,9 +449,25 @@ function renderChips() {
     <div class="chip" style="--c:${color(i)}" data-ci="${i}" role="listitem">
       <button type="button" class="handle" data-drag="${i}" aria-label="Move ${esc(short(c))}: drag to reorder or onto the timetable; arrow keys reorder"
         title="Drag to reorder, or onto a timetable cell">${GRIP}</button>
-      <span class="chip-name" title="${esc(c.name)}">${esc(short(c))}</span>
+      <button type="button" class="chip-name" data-pick="${i}" aria-pressed="${PICK === c}" title="${esc(c.name)}: click, then click a timetable cell">${esc(short(c))}</button>
       <button type="button" class="chip-edit" data-edit="${i}" aria-label="Edit ${esc(short(c))}" title="Edit">${PENCIL}</button>
     </div>`).join("");
+}
+
+// ---------------------------------------------------------------- click to place (fallback for dragging)
+let PICK = null;                 // the course selected for placing (follows it if cards are reordered)
+function setPick(c) {
+  PICK = c && S.courses.includes(c) ? c : null;
+  renderChips();
+  $("#ttView").classList.toggle("picking", !!PICK);
+  document.querySelectorAll("#timetable td[data-cell]").forEach((td) => { if (PICK) td.tabIndex = 0; else td.removeAttribute("tabindex"); });
+  $("#pickHint").textContent = PICK ? `Now click a cell for ${short(PICK)} (Esc to cancel).` : "Drag a course onto a cell, or click its name and then a cell.";
+}
+function placePicked(cell) {
+  if (!PICK || !cell) return;
+  const [day, slot] = cell.dataset.cell.split("|"), c = PICK;
+  setPick(null);
+  askSlot(cell, day, +slot, c);
 }
 
 // ---------------------------------------------------------------- course drawer
@@ -649,7 +665,7 @@ function askSlot(cell, day, slot, course) {
   const pop = document.createElement("div");
   pop.className = "ask"; pop.id = "ask"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Use this cell as a candidate slot");
   const isA = S.options[0][0] === day && S.options[0][1] === slot, isB = S.options[1][0] === day && S.options[1][1] === slot;
-  pop.innerHTML = `<p><b>${esc(day)} · Slot ${slot}</b> for ${esc(short(course))}. The two slots are shared by every course, so this cell becomes:</p>
+  pop.innerHTML = `<p>Use <b>${esc(day)} · Slot ${slot}</b> (for ${esc(short(course))}) as the shared slot:</p>
     <div class="ask-row"><button type="button" class="btn" data-bit="0" ${isA ? "disabled" : ""}>Slot A${isA ? " (already)" : ""}</button>
     <button type="button" class="btn" data-bit="1" ${isB ? "disabled" : ""}>Slot B${isB ? " (already)" : ""}</button>
     <button type="button" class="link" data-bit="x">Cancel</button></div>`;
@@ -920,6 +936,7 @@ function renderTimetable() {
   }
   list += shown.length ? "</div>" : `<p class="hint">Nothing scheduled for this view.</p></div>`;
   $("#timetable").innerHTML = grid + list;
+  if (PICK) document.querySelectorAll("#timetable td[data-cell]").forEach((td) => { td.tabIndex = 0; });
 
   $("#legend").innerHTML = R.courses.map((c, i) => `<span><i class="sw" style="--c:${color(i)}"></i>${esc(c.short)}${c.prefer_slot ? ` (prefers ${c.prefer_slot})` : ""}</span>`).join("")
     + (R.fixed.length ? `<span><i class="sw" style="--c:var(--fixed)"></i>Other classes (sample)</span>` : "")
@@ -1478,6 +1495,16 @@ function wire() {
   $("#courses").addEventListener("click", (ev) => {
     const e = ev.target.closest("[data-edit]");
     if (e) openDrawer(+e.dataset.edit, e);
+    const pk = ev.target.closest("[data-pick]");
+    if (pk) {
+      const c = S.courses[+pk.dataset.pick];
+      setPick(PICK === c ? null : c);
+      document.querySelector(`[data-pick="${S.courses.indexOf(c)}"]`)?.focus();
+    }
+  });
+  $("#timetable").addEventListener("click", (ev) => placePicked(ev.target.closest("td[data-cell]")));
+  $("#timetable").addEventListener("keydown", (ev) => {
+    if ((ev.key === "Enter" || ev.key === " ") && PICK && ev.target.matches("td[data-cell]")) { ev.preventDefault(); placePicked(ev.target); }
   });
   $("#drawerScrim").addEventListener("click", closeDrawer);
   $("#drawerClose").addEventListener("click", closeDrawer);
@@ -1500,7 +1527,7 @@ function wire() {
       document.querySelector(`[data-drag="${i + d}"]`)?.focus();
     }
   });
-  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { if (DRAG.on) dragEnd(null, true); closeAsk(); closeDrawer(); } });
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { if (DRAG.on) dragEnd(null, true); closeAsk(); closeDrawer(); setPick(null); } });
   document.addEventListener("pointerdown", (ev) => { if (!ev.target.closest("#ask")) closeAsk(); });
   $("#forget").addEventListener("click", () => {
     MEM = { courses: [], lecturer: [], group: [], room: [] };
