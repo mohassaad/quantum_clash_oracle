@@ -23,27 +23,21 @@
 </head>
 <body>
 
-<header class="band head">
-  <div class="wrap headgrid">
-    <div>
-      <div class="brand">
-        {% include "_logo.svg" %}
-        <div>
-          <h1>Timetable Clash <span>Oracle</span></h1>
-          <p class="tagline">Quantum timetable search with Grover's algorithm</p>
-        </div>
-      </div>
-      <p class="lede">Describe the courses that compete for two time slots. A Grover search on a quantum simulator finds the timetable where nothing clashes.</p>
+<header class="head">
+  <div class="wrap headbar">
+    <div class="brand">
+      {% include "_logo.svg" %}
+      <h1>Timetable Clash <span>Oracle</span></h1>
+    </div>
+    <div class="answer" id="answer" aria-live="polite">
+      <span class="sr">Grover's answer</span>
+      <div class="bits" id="bits">····</div>
+      <div class="pill" id="pill">Loading…</div>
     </div>
     <button type="button" class="qswitch" id="themeToggle" role="switch" aria-checked="false" aria-label="Dark theme"
       title="Theme: light |0⟩ or dark |1⟩. Click, press Space, or drag the qubit.">
       <span class="qs-track" aria-hidden="true"><span class="qs-thumb"><span class="qs-ket">|0⟩</span></span></span>
     </button>
-    <div class="answer" id="answer" aria-live="polite">
-      <div class="answer-label">Grover's answer</div>
-      <div class="bits" id="bits">····</div>
-      <div class="pill" id="pill">Loading…</div>
-    </div>
   </div>
 </header>
 

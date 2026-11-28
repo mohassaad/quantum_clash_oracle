@@ -694,7 +694,7 @@ function renderAnswer() {
     return;
   }
   renderBits(R.answer);
-  if (R.answer && R.answer_valid) { pill.textContent = `Valid timetable · found in ${pct(R.counts[R.answer] / R.shots)} of shots`; pill.style.setProperty("--p", "var(--accent)"); }
+  if (R.answer && R.answer_valid) { pill.textContent = `Valid timetable, found in ${Math.round(100 * R.counts[R.answer] / R.shots)}% of shots`; pill.style.setProperty("--p", "var(--accent)"); }
   else if (R.answer) { pill.textContent = "Most frequent plan is not valid"; pill.style.setProperty("--p", "var(--bad)"); }
   else if (!R.valid.length) { pill.textContent = "No valid timetable exists"; pill.style.setProperty("--p", "var(--bad)"); }
   else { pill.textContent = "Every plan works: nothing to search"; pill.style.setProperty("--p", "var(--mute)"); }
