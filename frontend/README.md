@@ -53,6 +53,23 @@ full Grover circuit, redrawn after every change to a course, rule or preference.
 - What Grover measured, how Grover found it (probability after each round), and the real quantum
   computer (your live job, if any, and the saved results in `results/`).
 
+After every run a short note appears under the tab bar, for example *Solved: 0110 · 96% on the simulator*.
+When a run finishes or the circuit changes while you are on another tab, a small badge with a count
+appears on that tab (Circuit for a new circuit, Analysis for new results); opening the tab clears it.
+A new circuit also brings a note with an *Open* button that jumps to the Circuit tab.
+
+### Light and dark
+
+The page follows the system setting on first load and remembers your choice. Dark is the original
+navy look; light is warm paper. Five elements keep the original style in both: the cyan title, the
+animated atom logo, the multicolour answer digits, the round-by-round graph and the coloured circuit
+(Qiskit's `iqp-dark` style in dark, its light `iqp` style in light; each is drawn and cached per theme).
+
+The switch in the header is a qubit: light = |0⟩, dark = |1⟩. Click it or press Space/Enter, or drag
+the thumb: while you drag it shows H and the page is half light, half dark; on release it collapses
+to one side and the new theme opens as a circle from the thumb (View Transitions API; a plain fade
+where that is missing; instant with reduced motion).
+
 ### Real quantum computer (optional)
 
 Set `IBM_QUANTUM_TOKEN` and `IBM_QUANTUM_CRN` in the environment of the server and install
