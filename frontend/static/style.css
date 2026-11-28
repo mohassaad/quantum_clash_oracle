@@ -326,3 +326,21 @@ table.data{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-num
 .planclash{font-size:13.5px;color:var(--ink2);margin:8px 0 0}
 .planclash.bad{color:var(--bad)}
 .planclash b{font-family:var(--mono);font-weight:500}
+
+/* drag handle, drag ghost, drop targets, drop question */
+.handle{flex:none;width:22px;height:34px;display:grid;place-items:center;background:none;border:0;padding:0;color:var(--faint);cursor:grab;touch-action:none;border-radius:3px}
+.handle svg{width:10px;height:16px;fill:currentColor}
+.handle:hover{color:var(--ink)}
+.is-dragging,.is-dragging *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+.course.dragging{opacity:.35}
+.course.drop-before::after,.course.drop-after::after{content:"";position:absolute;top:8px;bottom:8px;width:2px;background:var(--ink)}
+.course.drop-before::after{left:-17px}
+.course.drop-after::after{right:-17px}
+.drag-ghost{position:fixed;left:0;top:0;z-index:60;pointer-events:none;will-change:transform;background:var(--paper);border:1px solid var(--line2);border-left:3px solid var(--c);
+  padding:6px 10px;border-radius:3px;box-shadow:0 10px 24px rgba(30,25,15,.16);display:grid;font-size:13px;max-width:260px}
+.drag-ghost span{font-size:11.5px;color:var(--mute)}
+.week td.drop-cell{outline:2px solid var(--ink);outline-offset:-2px}
+.optmark{display:block;font:500 10.5px var(--mono);letter-spacing:.06em;color:var(--faint);margin-bottom:4px;text-transform:uppercase}
+.ask{position:fixed;z-index:70;background:var(--paper);border:1px solid var(--line2);border-radius:4px;box-shadow:0 12px 30px rgba(30,25,15,.18);padding:12px 14px;max-width:320px;font-size:13.5px}
+.ask p{margin:0 0 10px;color:var(--ink2)}
+.ask-row{display:flex;gap:8px;align-items:center}
