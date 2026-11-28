@@ -11,6 +11,11 @@
   try { t = localStorage.getItem("tco.theme"); } catch (e) {}
   if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   document.documentElement.setAttribute("data-theme", t);
+  /* desktop sidebar: the remembered choice, else expanded on screens 1366 px wide and up */
+  var s = null;
+  try { s = localStorage.getItem("tco.sidebar"); } catch (e) {}
+  if (s !== "full" && s !== "rail") s = innerWidth >= 1366 ? "full" : "rail";
+  document.documentElement.setAttribute("data-side", s);
 })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -254,18 +259,22 @@
 <!-- ===================== Liquid-glass tab bar (the only glass on the page) ===================== -->
 <nav class="tabbar" id="tabbar" aria-label="Sections">
   <!-- desktop sidebar only: the logo and title move here from the page header -->
-  <div class="tb-top" id="sideTop"></div>
+  <div class="tb-top" id="sideTop">
+    <button type="button" class="side-collapse" id="sideCollapse" aria-controls="tabbar" aria-expanded="true" aria-label="Collapse the sidebar" title="Collapse the sidebar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5L9 12l5.5 5.5"/><path d="M4.5 4.5v15"/></svg>
+    </button>
+  </div>
   <div class="tb-glass" aria-hidden="true"></div>
   <div class="tb-tabs" role="tablist" aria-label="Sections" aria-orientation="horizontal">
-    <button type="button" role="tab" class="tb-tab" id="tab-timetable" aria-controls="panel-timetable" aria-selected="true" tabindex="0" data-tab="0">
+    <button type="button" role="tab" class="tb-tab" id="tab-timetable" aria-controls="panel-timetable" aria-selected="true" tabindex="0" data-tab="0" title="Timetable">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="16" rx="2.5"/><path d="M3.5 9.5h17M9.2 9.5v11M14.8 9.5v11M8 2.8v3.4M16 2.8v3.4"/></svg>
       <span>Timetable</span>
     </button>
-    <button type="button" role="tab" class="tb-tab" id="tab-circuit" aria-controls="panel-circuit" aria-selected="false" tabindex="-1" data-tab="1">
+    <button type="button" role="tab" class="tb-tab" id="tab-circuit" aria-controls="panel-circuit" aria-selected="false" tabindex="-1" data-tab="1" title="Circuit">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 7h4M10.5 7h11M2.5 17h11M17.5 17h4M8.5 7v10"/><circle cx="8.5" cy="7" r="2"/><circle cx="8.5" cy="17" r="1.2" class="fill"/><rect x="13.5" y="14" width="4" height="6" rx="1"/></svg>
       <span>Circuit</span><span class="sr" data-new="1"></span><span class="tb-rowbadge" data-rowbadge="1" aria-hidden="true" hidden>1</span>
     </button>
-    <button type="button" role="tab" class="tb-tab" id="tab-analysis" aria-controls="panel-analysis" aria-selected="false" tabindex="-1" data-tab="2">
+    <button type="button" role="tab" class="tb-tab" id="tab-analysis" aria-controls="panel-analysis" aria-selected="false" tabindex="-1" data-tab="2" title="Analysis">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 20.5h17"/><rect x="5" y="12" width="3.2" height="6.5" rx=".8"/><rect x="10.4" y="6" width="3.2" height="12.5" rx=".8"/><rect x="15.8" y="9.5" width="3.2" height="9" rx=".8"/></svg>
       <span>Analysis</span><span class="sr" data-new="2"></span><span class="tb-rowbadge" data-rowbadge="2" aria-hidden="true" hidden>1</span>
     </button>

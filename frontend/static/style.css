@@ -593,3 +593,30 @@ html{scroll-padding-bottom:var(--reserve)}
 .hwcompare h3{margin-bottom:4px}
 .hwsum{font-size:13px;color:var(--ink2);margin:0 0 10px}
 .hwsum b{font-family:var(--mono);font-weight:500;color:var(--accent)}
+
+/* collapse button, and the icon-only rail (about 72 px; remembered) */
+.side-collapse{display:none}
+@media (min-width:900px){
+  .side-collapse{display:grid;place-items:center;flex:none;width:32px;height:32px;padding:0;border:0;border-radius:8px;background:none;color:var(--mute)}
+  .side-collapse svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .side-collapse:hover{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
+  .side-collapse:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+  .tb-top .brand{order:0}
+  .tb-top .side-collapse{order:1}
+
+  html[data-side=rail]{--side-w:72px}
+  html[data-side=rail] .tabbar{padding:16px 10px 14px}
+  html[data-side=rail] .tb-top{flex-direction:column;gap:10px;padding:0 0 14px}
+  html[data-side=rail] .tb-top .brand{flex:none;justify-content:center}
+  html[data-side=rail] .tb-top .brand h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  html[data-side=rail] .side-collapse svg{transform:scaleX(-1)}
+  html[data-side=rail] .tb-tab{justify-content:center;gap:0;padding:0;position:relative}
+  html[data-side=rail] .tb-tab > span:first-of-type{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  html[data-side=rail] .tb-rowbadge{position:absolute;top:6px;right:5px;margin:0;min-width:17px;height:17px;padding:0 4px;font-size:10.5px;box-shadow:0 0 0 2px var(--bg)}
+  html[data-side=rail] .tb-foot{align-items:center;padding:12px 0 2px}
+  html[data-side=rail] .tb-theme{justify-content:center}
+  html[data-side=rail] .tb-foot-label{display:none}
+  html[data-side=rail] .tb-theme .qswitch{transform:scale(.78);margin:-4px -8px}
+  html[data-side=rail] .tb-status{justify-content:center}
+  html[data-side=rail] #sideStatusText{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
