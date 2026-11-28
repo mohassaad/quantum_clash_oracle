@@ -81,7 +81,9 @@
       </div>
     </div>
     <div class="card">
-      <div class="tt-top"><h3>The full Grover circuit</h3><span class="hint" id="circHint"></span></div>
+      <div class="tt-top"><h3>The full Grover circuit</h3>
+        <div class="circ-tools"><span class="hint" id="circHint"></span><button type="button" class="btn" id="circMax" disabled>Maximize</button></div>
+      </div>
       <div class="circuit" id="circuit"><span class="hint">Drawing…</span></div>
     </div>
   </div>
@@ -216,6 +218,23 @@
 </section>
 </main>
 
+
+<!-- full-screen circuit viewer: zoom, pan, fit; Esc or Minimize closes it -->
+<div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-label="The full Grover circuit, full screen" hidden>
+  <div class="viewer-bar">
+    <span class="viewer-title">The full Grover circuit</span>
+    <div class="viewer-tools">
+      <button type="button" class="btn icon" id="vZoomOut" aria-label="Zoom out">−</button>
+      <output id="vZoom" aria-live="polite">100%</output>
+      <button type="button" class="btn icon" id="vZoomIn" aria-label="Zoom in">+</button>
+      <button type="button" class="btn" id="vFit">Fit</button>
+      <button type="button" class="btn primary" id="vMin">Minimize</button>
+    </div>
+  </div>
+  <div class="viewer-stage" id="vStage" tabindex="0" aria-label="Drag to pan, scroll to zoom, arrow keys to pan">
+    <img id="vImg" alt="The full Grover circuit" draggable="false">
+  </div>
+</div>
 
 <!-- course details: a drawer that slides over the page -->
 <div class="drawer-scrim" id="drawerScrim"></div>
