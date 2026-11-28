@@ -10,7 +10,7 @@ let D = null;                 // defaults from the server (days, slots, limits, 
 let R = null, prevR = null;   // latest and previous solve results
 let reqId = 0, circId = 0, timer = null, circTimer = null, circUrl = null, editNote = "";
 const S = { mode: "example", courses: [], options: [], disabled: [], extra: [], autoRounds: true, rounds: 2,
-            shots: 1024, seed: 7, showFixed: true, view: "all", shown: null, hw: false };
+            shots: 1024, seed: 7, showFixed: false, view: "all", shown: null, hw: false };
 let HWA = null, hwJob = null, hwTimer = null;   // real-hardware availability and the running job
 
 // ---------------------------------------------------------------- suggestions (autocomplete)
@@ -958,7 +958,7 @@ function loadDefaults(mode = "example") {
   S.mode = mode;
   S.courses = mode === "custom" ? blankCourses(3) : D.courses.map((c) => ({ ...c }));
   S.options = D.options.map((o) => [...o]);
-  S.disabled = []; S.extra = []; S.autoRounds = true; S.rounds = 2; S.shots = 1024; S.seed = 7; S.showFixed = mode !== "custom"; S.view = "all"; S.shown = null;
+  S.disabled = []; S.extra = []; S.autoRounds = true; S.rounds = 2; S.shots = 1024; S.seed = 7; S.showFixed = false; S.view = "all"; S.shown = null;
   $("#modeExample").setAttribute("aria-pressed", mode !== "custom");
   $("#modeCustom").setAttribute("aria-pressed", mode === "custom");
   $("#modeHint").textContent = mode === "custom"
@@ -967,7 +967,8 @@ function loadDefaults(mode = "example") {
   const opts = D.days.flatMap((d) => D.slots.map((s, k) => `<option value="${d}|${k + 1}" title="${s.time}">${d} · ${s.label} · ${s.time.split("–")[0]}</option>`)).join("");
   for (const b of [0, 1]) { $("#opt" + b).innerHTML = opts; $("#opt" + b).value = S.options[b].join("|"); }
   $("#roundsAuto").setAttribute("aria-pressed", "true"); $("#roundsManual").setAttribute("aria-pressed", "false"); $("#stepper").hidden = true;
-  $("#shots").value = "1024"; $("#showFixed").checked = S.showFixed;
+  $("#shots").value = "1024"; $("#showFixed").checked = false;
+  $("#fixedRow").hidden = mode === "custom";       // the sample classes belong to our example only
   prevR = null;
   renderCourses();
 }

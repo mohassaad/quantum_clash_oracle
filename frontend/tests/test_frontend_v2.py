@@ -29,3 +29,20 @@ def test_circuit_is_the_full_grover_circuit_and_follows_edits(client, example):
     assert no_prefs.headers["X-Rounds"] == "2" and no_prefs.data != full.data
     rule_off = client.post("/api/circuit", json={**example, "prefs": [], "disabled": [[2, 3]]})
     assert rule_off.data != no_prefs.data
+
+
+def test_sample_classes_hidden_by_default(client, example):
+    r = client.post("/api/solve", json=example).get_json()
+    assert r["fixed"] == []
+    r = client.post("/api/solve", json={**example, "show_fixed": True}).get_json()
+    assert len(r["fixed"]) > 0
+
+
+def test_custom_courses_get_their_own_colours(client):
+    d = client.get("/api/defaults").get_json()
+    courses = [{"name": n, "lecturer": l, "group": g, "room": rm} for n, l, g, rm in
+               [("Quantum Computing", "Dr. A", "G1", "R1"), ("Linear Algebra", "Dr. A", "G2", "R2"),
+                ("Compilers", "Dr. B", "G1", "R3")]]
+    r = client.post("/api/solve", json={"courses": courses, "options": d["options"]}).get_json()
+    colours = [c["color"] for c in r["courses"]]
+    assert colours == d["colors"][:3] and len(set(colours)) == 3
