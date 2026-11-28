@@ -519,3 +519,39 @@ html{scroll-padding-bottom:var(--reserve)}
   table.week{height:100%}
 }
 @media (max-width:640px){.ttbar .switcher{flex-wrap:wrap;row-gap:6px}.ttbar .switcher select{flex:1;max-width:none}.pickhint{display:none}}
+
+/* ======================================================================
+   Desktop (900 px and wider): a fixed sidebar on the left instead of the pill.
+   Icon + label rows, the selected row highlighted, the theme switch at the bottom.
+   1280 px and wider: full sidebar; 900-1279 px: a narrow rail (icon above a small label).
+   The liquid-glass pill and its lens stay for phone-size screens only.
+   ====================================================================== */
+.tb-foot{display:none}
+@media (min-width:900px){
+  :root{--side-w:232px;--reserve:28px;--row-h:46px}
+  body{padding-left:var(--side-w)}
+  .tabbar{inset:0 auto 0 0;margin:0;width:var(--side-w);height:auto;display:flex;flex-direction:column;padding:16px 12px 14px;
+    background:var(--bg);border-right:1px solid var(--line);touch-action:auto;user-select:auto;-webkit-user-select:auto}
+  .tb-glass,.tb-lens-pos{display:none}
+  .tb-tabs{position:static;display:flex;flex-direction:column;gap:2px;padding:0}
+  .tb-tab{flex:none;flex-direction:row;justify-content:flex-start;gap:22px;height:var(--row-h);padding:0 14px;border-radius:10px;
+    font:500 14.5px/1 var(--sans);letter-spacing:0;color:var(--ink)}
+  .tb-tab:hover{background:var(--line)}
+  .tb-tab[aria-selected=true],.tb-tab.under{color:var(--ink)}
+  .tb-tab[aria-selected=true]{background:var(--accent-soft);font-weight:600}
+  .tb-tab[aria-selected=true] svg{color:var(--accent)}
+  .tb-tab:focus-visible{outline-offset:-2px}
+  .tb-badges{position:absolute;inset:0}
+  .tb-badge{top:calc(16px + var(--i) * (var(--row-h) + 2px) + 7px);left:44px;box-shadow:0 0 0 2px var(--bg)}
+  .tb-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:auto;padding:14px 8px 4px 14px;border-top:1px solid var(--line)}
+  .tb-foot-label{font-size:13px;color:var(--mute)}
+  .toast{left:calc(50% + var(--side-w) / 2);bottom:calc(18px + env(safe-area-inset-bottom))}
+}
+@media (min-width:900px) and (max-width:1279px){
+  :root{--side-w:80px;--row-h:64px}
+  .tabbar{padding:12px 6px}
+  .tb-tab{flex-direction:column;justify-content:center;gap:5px;padding:0;font-size:11px}
+  .tb-badge{top:calc(12px + var(--i) * (var(--row-h) + 2px) + 8px);left:42px}
+  .tb-foot{flex-direction:column;padding:12px 0 4px;align-items:center}
+  .tb-foot-label{display:none}
+}

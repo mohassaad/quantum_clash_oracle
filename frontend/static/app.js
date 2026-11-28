@@ -1323,6 +1323,7 @@ const isChromium = !!(navigator.userAgentData && navigator.userAgentData.brands
   && navigator.userAgentData.brands.some((b) => /Chromium|Google Chrome|Microsoft Edge/.test(b.brand)));
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const TAB = { idx: 0, x: 0, w: 96, tabs: [], onChange: null };
+const PHONE = matchMedia("(max-width: 899px)");     // under 900 px: floating glass pill; otherwise a left sidebar
 
 // Displacement map for the lens: R/G = 128 is "no shift". A gentle linear ramp magnifies
 // what is behind the lens; a steep term near the rounded rim bends it like thick glass.
@@ -1352,10 +1353,19 @@ function initTabs(onChange) {
   const bar = $("#tabbar"), pos = $("#lensPos"), list = bar.querySelector("[role=tablist]");
   TAB.tabs = [...bar.querySelectorAll("[role=tab]")];
   TAB.onChange = onChange;
-  TAB.w = TAB.tabs[0].getBoundingClientRect().width || 96;
-  try {
-    if (isChromium) { const r = pos.getBoundingClientRect(); buildLensMap(Math.round(r.width), Math.round(r.height)); document.documentElement.classList.add("lg-svg"); }
-  } catch (e) { /* plain blur fallback */ }
+  // the lens and its refraction map only exist in the phone pill; measure when that layout is active
+  let mapBuilt = false;
+  const measure = () => {
+    if (!PHONE.matches) return;
+    TAB.w = TAB.tabs[0].getBoundingClientRect().width || 96;
+    try {
+      if (isChromium && !mapBuilt) {
+        const r = pos.getBoundingClientRect();
+        if (r.width > 0) { buildLensMap(Math.round(r.width), Math.round(r.height)); mapBuilt = true; document.documentElement.classList.add("lg-svg"); }
+      }
+    } catch (e) { /* plain blur fallback */ }
+  };
+  measure();
 
   let raf = 0, drag = null;
   const setX = (x) => { TAB.x = x; pos.style.transform = `translate3d(${x}px,0,0)`; };
@@ -1390,7 +1400,7 @@ function initTabs(onChange) {
   list.addEventListener("keydown", (e) => {
     const n = TAB.tabs.length;
     const at = TAB.tabs.indexOf(document.activeElement), cur = at >= 0 ? at : TAB.idx;
-    const next = { ArrowRight: cur + 1, ArrowLeft: cur - 1, Home: 0, End: n - 1 }[e.key];
+    const next = { ArrowRight: cur + 1, ArrowLeft: cur - 1, ArrowDown: cur + 1, ArrowUp: cur - 1, Home: 0, End: n - 1 }[e.key];
     if (next === undefined) return;
     e.preventDefault();
     TAB.select((next + n) % n, { focus: true });
@@ -1430,6 +1440,16 @@ function initTabs(onChange) {
   pos.addEventListener("pointerup", release);
   pos.addEventListener("pointercancel", release);
   TAB.select(0, { animate: false });
+  // phone pill <-> desktop sidebar: re-measure the lens and move the theme switch
+  const layout = () => {
+    measure();
+    if (PHONE.matches) { TAB.x = -1; moveTo(TAB.idx, false); }
+    list.setAttribute("aria-orientation", PHONE.matches ? "horizontal" : "vertical");
+    const sw = $("#themeToggle");
+    if (PHONE.matches) $(".headbar").appendChild(sw); else $("#sideFoot").appendChild(sw);
+  };
+  PHONE.addEventListener("change", layout);
+  layout();
 }
 
 // ---------------------------------------------------------------- events
