@@ -5,6 +5,7 @@ numpy
 pandas
 pylatexenc
 pytest
+streamlit>=1.67      # web front end: streamlit run frontend/app.py
 
 # Optional, only for backend/hardware.py (real IBM chip). The notebook must not import these.
 # qiskit-ibm-runtime

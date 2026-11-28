@@ -1,0 +1,141 @@
+"""
+solver_api.py  --  the one link between the front end and backend/
+==================================================================
+  solve(n, rules, prefs, ...)   classical check + Grover run on any custom problem
+  build(n, rules, prefs, k)     the Grover circuit (for drawing)
+  make_oracle(n, rules, prefs)  the oracle function backend/grover.py expects
+  suggest(...)                  plain-language advice, as (level, text) pairs
+
+Rules are pairs (i, j) of course indices that must pick different slots.
+Prefs are course indices that should pick slot 0.
+"""
+import threading
+from functools import partial
+
+from backend.grover import (build_circuit, optimal_rounds, run, success_probability,
+                            success_rate)
+from backend.oracle import oracle_hard_rules, oracle_rules_and_preference
+from backend.rules import classical_valid_plans
+
+MIN_COURSES = 2
+MAX_COURSES = 6
+MAX_QUBITS = 16          # decision + checker qubits; keeps the simulation fast
+
+# Qiskit's compiled core crashed (segfault) when two web sessions built circuits at the
+# same time on different threads. Every Qiskit call from the front end holds this lock.
+QISKIT_LOCK = threading.RLock()
+
+
+def normalize_rules(rules):
+    """Sorted, de-duplicated (i, j) pairs with i < j."""
+    out = set()
+    for a, b in rules:
+        a, b = int(a), int(b)
+        if a == b:
+            raise ValueError(f"a course cannot clash with itself: ({a}, {b})")
+        out.add((min(a, b), max(a, b)))
+    return sorted(out)
+
+
+def check_size(n, rules, prefs=()):
+    if not MIN_COURSES <= n <= MAX_COURSES:
+        raise ValueError(f"use between {MIN_COURSES} and {MAX_COURSES} courses (got {n})")
+    for a, b in rules:
+        if not (0 <= a < n and 0 <= b < n):
+            raise ValueError(f"rule ({a}, {b}) refers to a course that does not exist")
+    for q in prefs:
+        if not 0 <= q < n:
+            raise ValueError(f"preference for course {q}, which does not exist")
+    qubits = n + len(rules)
+    if qubits > MAX_QUBITS:
+        raise ValueError(f"{qubits} qubits needed ({n} courses + {len(rules)} rules); "
+                         f"the limit is {MAX_QUBITS}. Remove some rules or courses.")
+
+
+def make_oracle(n, rules, prefs=()):
+    prefs = list(prefs)
+    if prefs:
+        return partial(oracle_rules_and_preference, must_differ=list(rules), prefer_0=prefs, n_decision=n)
+    if not rules:
+        raise ValueError("no rules and no preferences: there is nothing for the oracle to mark")
+    return partial(oracle_hard_rules, must_differ=list(rules), n_decision=n)
+
+
+def build(n, rules, prefs, rounds, measure=True, barriers=False):
+    rules = normalize_rules(rules)
+    with QISKIT_LOCK:
+        return build_circuit(make_oracle(n, rules, prefs), rounds, measure=measure,
+                         n_decision=n, n_qubits=n + len(rules), barriers=barriers)
+
+
+def solve(n, rules, prefs=(), shots=1024, rounds=None, seed=None, names=None):
+    """Run the classical check and Grover search. Returns a plain dict (no circuit)."""
+    rules = normalize_rules(rules)
+    prefs = sorted({int(q) for q in prefs})
+    check_size(n, rules, prefs)
+
+    valid, checks = classical_valid_plans(rules, prefer_0=prefs, n_decision=n)
+    n_states = 2 ** n
+    result = {
+        "n": n, "rules": rules, "prefs": prefs, "qubits": n + len(rules),
+        "n_states": n_states, "classical_checks": checks, "valid": valid,
+        "counts": {}, "rounds": 0, "best_rounds": None,
+        "success_rate": 0.0, "theory": 0.0, "random_guess": len(valid) / n_states,
+    }
+    if valid and (rules or prefs):
+        best_k = optimal_rounds(len(valid), n_states)
+        k = best_k if rounds is None else int(rounds)
+        with QISKIT_LOCK:
+            counts = run(build(n, rules, prefs, k), shots=shots, seed=seed)
+        result.update(counts=counts, rounds=k, best_rounds=best_k,
+                      success_rate=success_rate(counts, valid),
+                      theory=success_probability(k, len(valid), n_states))
+    result["suggestions"] = suggest(n, rules, prefs, valid, result["rounds"],
+                                    result["best_rounds"], names)
+    return result
+
+
+def suggest(n, rules, prefs, valid, k=None, best_k=None, names=None):
+    """Advice computed from the problem itself. Returns [(level, text)]."""
+    names = names or [f"course {i}" for i in range(n)]
+    pair = lambda r: f"{names[r[0]]} ≠ {names[r[1]]}"
+    tips = []
+
+    if not rules and not prefs:
+        return [("info", "No clash rules and no preferences: every plan works, so there is nothing to search for. "
+                         "Add a rule or a preference.")]
+
+    hard_valid, _ = classical_valid_plans(rules, prefer_0=(), n_decision=n)
+    if not hard_valid:
+        fixes = [r for r in rules
+                 if classical_valid_plans([x for x in rules if x != r], (), n)[0]]
+        tips.append(("error", "No timetable can obey every clash rule. With only two slots, a loop of an odd "
+                              "number of clashing courses (like A–B, B–C, C–A) can never be split up."))
+        if fixes:
+            tips.append(("info", "Dropping any one of these rules makes it solvable: "
+                                 + ", ".join(pair(r) for r in fixes)
+                                 + ". In real life: move one course to a third slot or give it another room."))
+        return tips
+
+    if not valid:
+        tips.append(("error", "The clash rules can be met, but not together with the preferences. "
+                              f"{len(hard_valid)} plan(s) obey the rules: {', '.join(hard_valid)}. "
+                              "Drop a preference."))
+        return tips
+
+    if len(valid) == 1:
+        tips.append(("success", f"Exactly one plan meets every rule{' and preference' if prefs else ''}: {valid[0]}."))
+    else:
+        tips.append(("info", f"{len(valid)} plans are valid ({', '.join(valid)}). "
+                             "Add a preference to make the oracle pick one."))
+    if 2 * len(valid) > 2 ** n:
+        tips.append(("warning", "More than half of all plans are valid, so Grover gives little advantage here: "
+                                "picking at random already works most of the time."))
+    if k is not None and best_k is not None and k != best_k:
+        tips.append(("warning", f"You chose {k} round(s); {best_k} gives the best chance. Too many rounds "
+                                "overshoot and the success rate falls again."))
+    qubits = n + len(rules)
+    if qubits > 7:
+        tips.append(("info", f"{qubits} qubits: fine on a simulator, but the noise sweep shows real hardware "
+                             "already struggles with the 7-qubit circuit."))
+    return tips
