@@ -1040,6 +1040,8 @@ async function showCircuit() {
     if (R !== r) return;
     if (box.querySelector("img")?.getAttribute("src") !== url) box.innerHTML = `<img alt="The full Grover circuit for this problem" src="${url}">`;
     box.classList.remove("redrawing");
+    $("#circMax").disabled = false;
+    if (!$("#viewer").hidden && $("#vImg").getAttribute("src") !== url) openViewer();
     const n = r.courses.length, q = r.qubits;
     $("#circHint").textContent = `Hadamards, then ${c.rounds} × (oracle + diffuser), then measurement. `
       + `Qubits 0–${n - 1} are the courses${q > n ? `, ${n}–${q - 1} the rule checkers` : ""}.`;
@@ -1049,6 +1051,89 @@ async function showCircuit() {
   $("#circHint").textContent = "Drawing the circuit for your change…";
   try { done(await getCircuit(ckey)); }
   catch (e) { if (R === r) { box.classList.remove("redrawing"); box.innerHTML = `<span class="hint">${esc(e.message)}</span>`; } }
+}
+
+// ---------------------------------------------------------------- full-screen circuit viewer
+const VIEW = { s: 1, fit: 1, x: 0, y: 0, opener: null, raf: 0, drag: null };
+function viewApply() {
+  VIEW.raf = 0;
+  $("#vImg").style.transform = `translate(${VIEW.x}px,${VIEW.y}px) scale(${VIEW.s})`;
+  $("#vZoom").textContent = `${Math.round((100 * VIEW.s) / VIEW.fit)}%`;
+}
+const viewDraw = () => { if (!VIEW.raf) VIEW.raf = requestAnimationFrame(viewApply); };
+function viewFit() {
+  const img = $("#vImg"), st = $("#vStage").getBoundingClientRect();
+  const w = img.naturalWidth || 1, h = img.naturalHeight || 1;
+  VIEW.fit = VIEW.s = Math.min(st.width / w, st.height / h) * 0.96;
+  VIEW.x = (st.width - w * VIEW.s) / 2;
+  VIEW.y = (st.height - h * VIEW.s) / 2;
+  viewDraw();
+}
+function viewZoom(f, cx, cy) {
+  const st = $("#vStage").getBoundingClientRect();
+  if (cx === undefined) { cx = st.width / 2; cy = st.height / 2; }
+  const ns = Math.max(VIEW.fit * 0.5, Math.min(VIEW.fit * 16, VIEW.s * f));
+  VIEW.x = cx - ((cx - VIEW.x) * ns) / VIEW.s;
+  VIEW.y = cy - ((cy - VIEW.y) * ns) / VIEW.s;
+  VIEW.s = ns;
+  viewDraw();
+}
+function openViewer() {
+  const src = $("#circuit img")?.getAttribute("src");
+  if (!src) return;
+  const v = $("#viewer"), img = $("#vImg");
+  VIEW.opener = document.activeElement;
+  v.hidden = false;
+  for (const el of [$("header"), $("main"), $("#tabbar")]) el.inert = true;
+  const ready = () => { img.style.width = `${img.naturalWidth}px`; img.style.height = `${img.naturalHeight}px`; viewFit(); };
+  if (img.getAttribute("src") === src && img.complete) ready();
+  else { img.onload = ready; img.src = src; }
+  $("#vMin").focus();
+}
+function closeViewer() {
+  const v = $("#viewer");
+  if (v.hidden) return false;
+  v.hidden = true;
+  for (const el of [$("header"), $("main"), $("#tabbar")]) el.inert = false;
+  VIEW.opener?.focus?.();
+  return true;
+}
+function wireViewer() {
+  const st = $("#vStage");
+  $("#circMax").addEventListener("click", openViewer);
+  $("#vMin").addEventListener("click", closeViewer);
+  $("#vFit").addEventListener("click", viewFit);
+  $("#vZoomIn").addEventListener("click", () => viewZoom(1.25));
+  $("#vZoomOut").addEventListener("click", () => viewZoom(0.8));
+  st.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const r = st.getBoundingClientRect();
+    viewZoom(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+  st.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    VIEW.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: VIEW.x, y0: VIEW.y };
+    st.setPointerCapture(e.pointerId);
+    st.classList.add("panning");
+  });
+  st.addEventListener("pointermove", (e) => {
+    const d = VIEW.drag;
+    if (!d || d.id !== e.pointerId) return;
+    VIEW.x = d.x0 + e.clientX - d.x; VIEW.y = d.y0 + e.clientY - d.y;
+    viewDraw();
+  });
+  const up = (e) => { if (VIEW.drag?.id === e.pointerId) { VIEW.drag = null; st.classList.remove("panning"); } };
+  st.addEventListener("pointerup", up);
+  st.addEventListener("pointercancel", up);
+  $("#viewer").addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { closeViewer(); e.stopPropagation(); return; }
+    const pan = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key];
+    if (pan && e.target === st) { VIEW.x += pan[0]; VIEW.y += pan[1]; viewDraw(); e.preventDefault(); }
+    else if (e.key === "+" || e.key === "=") viewZoom(1.25);
+    else if (e.key === "-") viewZoom(0.8);
+    else if (e.key === "0") viewFit();
+  });
+  addEventListener("resize", () => { if (!$("#viewer").hidden) viewFit(); });
 }
 
 // ---------------------------------------------------------------- run step + real hardware
@@ -1658,6 +1743,7 @@ async function start() {
   loadMem();
   wire();
   initTheme();
+  wireViewer();
   // the timetable tab is sized to the window minus the header (no page scroll on desktop)
   const setHead = () => document.documentElement.style.setProperty("--head-h", `${$("header").offsetHeight}px`);
   new ResizeObserver(setHead).observe($("header"));
