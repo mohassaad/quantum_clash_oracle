@@ -298,6 +298,7 @@ function applyResult(data, ms) {
     + (ms === null ? "instant (seen before)" : ms === 0 ? "precomputed" : `${(ms / 1000).toFixed(2)} s`));
   renderRunStep();
   if (TAB.idx) renderTab(TAB.idx);               // the open tab follows; hidden ones render when opened
+  notifyTabs(R, ms === 0);
   if (firstFinal) {
     firstFinal = false;
     performance.mark("first-result");
@@ -359,12 +360,52 @@ function preview() {
 }
 
 let toastTimer = null;
-function toast(html) {
+function toast(html, action) {
   const el = $("#toast");
-  el.innerHTML = html;
+  el.innerHTML = html + (action ? ` <button type="button">${esc(action.label)}</button>` : "");
+  el.classList.toggle("has-action", !!action);
+  if (action) el.querySelector("button").addEventListener("click", () => { action.run(); el.classList.remove("show"); });
   el.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("show"), 3500);
+  toastTimer = setTimeout(() => el.classList.remove("show", "has-action"), action ? 5000 : 3500);
+}
+
+// ---------------------------------------------------------------- tab badges
+const BADGE = [0, 0, 0];
+let seenCircuit = null;          // identity of the circuit the user has seen (theme-independent)
+let notifiedCircuit = null;
+function renderBadges(bumped) {
+  for (const i of [1, 2]) {
+    const el = document.querySelector(`.tb-badge[data-badge="${i}"]`), n = BADGE[i];
+    el.textContent = n > 9 ? "9+" : String(n || 1);
+    el.hidden = !n;
+    document.querySelector(`[data-new="${i}"]`).textContent = n ? `, ${n} new` : "";
+    if (i === bumped && n) { el.classList.remove("bump"); requestAnimationFrame(() => el.classList.add("bump")); }
+  }
+}
+function bumpBadge(i) {
+  if (TAB.idx === i) return;
+  BADGE[i]++;
+  renderBadges(i);
+}
+function clearBadge(i) {
+  if (!BADGE[i]) return;
+  BADGE[i] = 0;
+  renderBadges();
+}
+
+// After a run: count new results for Analysis; when the new circuit drawing is ready, badge Circuit.
+function notifyTabs(r, isBoot) {
+  if (isBoot) { seenCircuit = r.circuit?.keys.dark ?? null; return; }
+  bumpBadge(2);
+  const id = r.circuit?.keys.dark;
+  if (!id || id === seenCircuit || TAB.idx === 1) return;
+  getCircuit(r.circuit.keys[theme()]).then(() => {
+    if (lastFinal !== r || TAB.idx === 1 || id === notifiedCircuit || id === seenCircuit) return;
+    notifiedCircuit = id;
+    bumpBadge(1);
+    toast("New circuit ready, check the Circuit tab", { label: "Open", run: () => TAB.select(1) });
+  }).catch(() => {});
 }
 
 function toastForResult(r) {
@@ -584,8 +625,12 @@ function renderResult() {
 
 // Circuit and Analysis are rendered only when their tab is open (and prefetched once after the first solve)
 function renderTab(i) {
+  clearBadge(i);
   if (!R) return;
-  if (i === 1) { renderOracle(); if (!R.pending) showCircuit(); }
+  if (i === 1) {
+    renderOracle();
+    if (!R.pending) { showCircuit(); seenCircuit = R.circuit?.keys.dark ?? null; }
+  }
   if (i === 2 && !R.pending) { renderCounts(); showCurve(); showResults(); }
 }
 
@@ -1008,7 +1053,7 @@ function pollHw() {
       const j = await (await fetch(`/api/hardware/job/${hwJob.id}`)).json();
       const before = hwJob.status;
       hwJob = { ...hwJob, ...j };
-      if (j.status !== before) toastForJob(hwJob);
+      if (j.status !== before) { toastForJob(hwJob); if (j.status === "done") bumpBadge(2); }
     } catch (e) { /* network hiccup: try again next tick */ }
     renderHwJob(); renderRunStep(); pollHw();
   }, hwJob.status === "connecting" ? 1500 : 4000);
