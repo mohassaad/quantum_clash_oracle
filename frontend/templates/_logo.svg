@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="GUC Clash Oracle logo: three electron orbits around a timetable grid" class="logo">
+  <defs>
+    <filter id="qc-glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="1.3" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <path id="qc-path" d="M4,32 a28,10 0 1,0 56,0 a28,10 0 1,0 -56,0"/>
+  </defs>
+
+  <!-- three orbits -->
+  <g fill="none" stroke="#3ee6ff" stroke-width="1.7" filter="url(#qc-glow)">
+    <ellipse cx="32" cy="32" rx="28" ry="10"/>
+    <ellipse cx="32" cy="32" rx="28" ry="10" transform="rotate(60 32 32)"/>
+    <ellipse cx="32" cy="32" rx="28" ry="10" transform="rotate(-60 32 32)"/>
+  </g>
+
+  <!-- the timetable grid at the nucleus, centre cell lit = the answer -->
+  <rect x="22" y="22" width="20" height="20" rx="4" fill="#0e1833" stroke="#3ee6ff" stroke-width="1.5"/>
+  <g stroke="#3ee6ff" stroke-opacity=".45" stroke-width="1">
+    <line x1="28.7" y1="23" x2="28.7" y2="41"/><line x1="35.3" y1="23" x2="35.3" y2="41"/>
+    <line x1="23" y1="28.7" x2="41" y2="28.7"/><line x1="23" y1="35.3" x2="41" y2="35.3"/>
+  </g>
+  <rect x="29.4" y="29.4" width="5.2" height="5.2" rx="1" fill="#3ee6ff" filter="url(#qc-glow)"/>
+
+  <!-- electrons travelling along the orbits -->
+  <g fill="#ffffff" filter="url(#qc-glow)">
+    <circle r="2.4"><animateMotion dur="7s" repeatCount="indefinite"><mpath xlink:href="#qc-path"/></animateMotion></circle>
+    <g transform="rotate(60 32 32)"><circle r="2.4"><animateMotion dur="7s" begin="-2.3s" repeatCount="indefinite"><mpath xlink:href="#qc-path"/></animateMotion></circle></g>
+    <g transform="rotate(-60 32 32)"><circle r="2.4"><animateMotion dur="7s" begin="-4.6s" repeatCount="indefinite"><mpath xlink:href="#qc-path"/></animateMotion></circle></g>
+  </g>
+</svg>
