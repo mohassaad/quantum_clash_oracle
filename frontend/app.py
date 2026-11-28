@@ -11,7 +11,7 @@ then open http://127.0.0.1:8000.  Set PORT / HOST to change where it listens
 The page (templates/index.html + static/) talks to this small JSON API:
   GET  /api/defaults   the repo's example problem, days and slots
   POST /api/solve      rules + Grover result + timetable clashes + interference curve
-  POST /api/circuit    PNG drawing of one Grover round
+  POST /api/circuit    PNG drawing of the full Grover circuit
   GET  /api/results    saved results/ files (real IBM run, noise sweep, ledger)
   GET  /api/hardware            can this server use a real IBM chip? (never shows credentials)
   POST /api/hardware/run        submit the problem to a real chip (returns at once)
@@ -74,7 +74,9 @@ def api_solve():
 
 @app.post("/api/circuit")
 def api_circuit():
-    return Response(service.circuit_png(_payload()), mimetype="image/png")
+    p = _payload()
+    return Response(service.circuit_png(p), mimetype="image/png",
+                    headers={"X-Rounds": str(service.circuit_rounds(p))})
 
 
 @app.get("/api/results")

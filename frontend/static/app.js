@@ -533,25 +533,36 @@ function renderCurve() {
 
 function scheduleCircuit() {
   clearTimeout(circTimer);
-  circTimer = setTimeout(loadCircuit, 400);
+  circTimer = setTimeout(loadCircuit, 150);
 }
 
 async function loadCircuit() {
   const id = ++circId;
   const box = $("#circuit");
-  if (!R || (!R.rules.some((r) => r.on) && !R.prefs.length)) { box.innerHTML = `<span class="hint">No rules or preferences, so there is no oracle to draw.</span>`; return; }
-  $("#circHint").textContent = "Drawing…";
+  if (!R || (!R.rules.some((r) => r.on) && !R.prefs.length)) {
+    box.innerHTML = `<span class="hint">No rules or preferences, so there is no oracle to draw.</span>`;
+    $("#circHint").textContent = "";
+    return;
+  }
+  box.classList.add("redrawing");                       // keep the previous drawing, dimmed
+  $("#circHint").textContent = "Redrawing for your change…";
   try {
-    const blob = await (await post("/api/circuit", payload())).blob();
+    const r = await post("/api/circuit", payload());
+    const rounds = r.headers.get("X-Rounds");
+    const blob = await r.blob();
     if (id !== circId) return;
     if (circUrl) URL.revokeObjectURL(circUrl);
     circUrl = URL.createObjectURL(blob);
-    box.innerHTML = `<img alt="Quantum circuit for one Grover round" src="${circUrl}">`;
-    $("#circHint").textContent = `Qubits 0–${R.courses.length - 1} are the courses; the rest are rule checkers. Scroll sideways to see it all.`;
+    box.innerHTML = `<img alt="The full Grover circuit for this problem" src="${circUrl}">`;
+    const n = R.courses.length, q = R.qubits;
+    $("#circHint").textContent = `Hadamards, then ${rounds} × (oracle + diffuser), then measurement. `
+      + `Qubits 0–${n - 1} are the courses${q > n ? `, ${n}–${q - 1} the rule checkers` : ""}. Scroll sideways to see it all.`;
   } catch (e) {
     if (id !== circId) return;
     box.innerHTML = `<span class="hint">${esc(e.message)}</span>`;
     $("#circHint").textContent = "";
+  } finally {
+    if (id === circId) box.classList.remove("redrawing");
   }
 }
 
