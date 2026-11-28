@@ -1,5 +1,5 @@
 """
-GUC Clash Oracle -- web front end (Flask)
+Timetable Clash Oracle -- web front end (Flask)
 =========================================
 Run from the repository root:
 
@@ -82,7 +82,7 @@ def api_results():
 def main():
     host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", "8000"))
-    print(f"GUC Clash Oracle: open http://{'127.0.0.1' if host == '0.0.0.0' else host}:{port}")
+    print(f"Timetable Clash Oracle: open http://{'127.0.0.1' if host == '0.0.0.0' else host}:{port}")
     app.run(host=host, port=port, threaded=True, debug=False)
 
 

@@ -1,4 +1,4 @@
-// GUC Clash Oracle -- page logic. All solving happens on the server (/api/solve -> backend/ Qiskit).
+// Timetable Clash Oracle -- page logic. All solving happens on the server (/api/solve -> backend/ Qiskit).
 {
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

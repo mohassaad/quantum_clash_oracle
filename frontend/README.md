@@ -1,4 +1,4 @@
-# Front end — GUC Clash Oracle in the browser
+# Front end — Timetable Clash Oracle in the browser
 
 A Flask web app on top of `backend/`. You describe the courses in the browser; the server
 runs the real Qiskit oracle and Grover search (simulator) and the page shows the result as

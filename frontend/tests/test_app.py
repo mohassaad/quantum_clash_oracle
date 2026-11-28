@@ -24,7 +24,7 @@ def example(client):
 
 def test_page_loads(client):
     r = client.get("/")
-    assert r.status_code == 200 and b"GUC Clash Oracle" in r.data
+    assert r.status_code == 200 and b"Timetable Clash Oracle" in r.data
     assert client.get("/static/app.js").status_code == 200
 
 
