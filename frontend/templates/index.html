@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GUC Clash Oracle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="{{ url_for('logo') }}">
+<meta name="theme-color" content="#060914">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header class="band head">
+  <div class="wrap headgrid">
+    <div>
+      <div class="brand">
+        {% include "_logo.svg" %}
+        <div>
+          <h1>GUC Clash <span>Oracle</span></h1>
+          <p class="tagline">Quantum timetable search with Grover's algorithm</p>
+        </div>
+      </div>
+      <p class="lede">Describe the courses that compete for two time slots. A Grover search on a quantum simulator finds the timetable where nothing clashes.</p>
+    </div>
+    <div class="answer" id="answer" aria-live="polite">
+      <div class="answer-label">Grover's answer</div>
+      <div class="bits" id="bits">····</div>
+      <div class="pill" id="pill">Loading…</div>
+    </div>
+  </div>
+</header>
+
+<main class="band">
+  <div class="wrap main">
+
+    <!-- ===================== PROBLEM ===================== -->
+    <section class="problem" aria-labelledby="problem-h">
+      <div class="panel-head">
+        <h2 id="problem-h">The problem</h2>
+        <button class="link" id="reset" type="button">Reset example</button>
+      </div>
+
+      <div class="block">
+        <h3><span class="n">01</span>Courses to place</h3>
+        <p class="hint">Each course takes one of the two slots below. Courses that share a lecturer, student group or room can't run at the same time.</p>
+        <div id="courses"></div>
+        <button class="add" id="addCourse" type="button">+ Add a course</button>
+        <p class="memory"><span id="memoryText">Start typing a course or doctor to see suggestions.</span><button class="link" id="forget" type="button" hidden>Forget what I typed</button></p>
+      </div>
+
+      <div class="block">
+        <h3><span class="n">02</span>The two slots to choose from</h3>
+        <div class="slotpick">
+          <label class="field"><span>Slot A (bit 0)</span><select id="opt0"></select></label>
+          <label class="field"><span>Slot B (bit 1)</span><select id="opt1"></select></label>
+        </div>
+      </div>
+
+      <div class="block">
+        <h3><span class="n">03</span>Clash rules</h3>
+        <p class="hint">Found from the courses above. Two courses in a rule must get different slots. Click a rule to switch it off or on.</p>
+        <div id="rules" class="rules"></div>
+        <div class="addrule">
+          <select id="ruleA" aria-label="First course"></select>
+          <span>≠</span>
+          <select id="ruleB" aria-label="Second course"></select>
+          <button class="btn" id="addRule" type="button">Add rule</button>
+        </div>
+      </div>
+
+      <div class="block">
+        <h3><span class="n">04</span>Grover settings</h3>
+        <div class="seg" role="group" aria-label="Rounds">
+          <button type="button" id="roundsAuto" aria-pressed="true">Best rounds</button>
+          <button type="button" id="roundsManual" aria-pressed="false">Choose rounds</button>
+        </div>
+        <div class="stepper" id="stepper" hidden>
+          <button type="button" id="rMinus" aria-label="Fewer rounds">−</button>
+          <output id="rVal">2</output>
+          <button type="button" id="rPlus" aria-label="More rounds">+</button>
+          <span class="hint">rounds</span>
+        </div>
+        <div class="settings">
+          <label class="field"><span>Shots</span>
+            <select id="shots"><option>256</option><option>512</option><option selected>1024</option><option>2048</option><option>4096</option></select>
+          </label>
+          <button class="btn" id="resample" type="button">Run again</button>
+        </div>
+        <label class="check"><input type="checkbox" id="showFixed" checked> Show the other classes in the week (sample data)</label>
+      </div>
+    </section>
+
+    <!-- ===================== RESULT ===================== -->
+    <section class="result" id="result" aria-labelledby="result-h">
+      <h2 id="result-h" class="sr">Result</h2>
+      <div class="status" id="status"><span class="dot"></span><span id="statusText">Solving…</span></div>
+      <div class="changes" id="changes" hidden></div>
+      <div class="error" id="error" hidden></div>
+
+      <div class="metrics" id="metrics"></div>
+      <div id="tips" class="tips"></div>
+
+      <div class="card tt-card">
+        <div class="tt-top">
+          <h3>Timetable</h3>
+          <label class="field inline"><span>Whose week</span><select id="view"></select></label>
+        </div>
+        <div class="showing" id="showing"></div>
+        <div class="plans" id="plans"></div>
+        <div id="timetable"></div>
+        <div class="legend" id="legend"></div>
+      </div>
+
+      <div class="card">
+        <h3>What Grover measured</h3>
+        <p class="hint" id="countsHint"></p>
+        <div id="counts" class="hbars"></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<section class="band alt">
+  <div class="wrap">
+    <h2>How Grover found it</h2>
+    <div class="two">
+      <div class="card">
+        <h3>Chance of a valid plan after each round</h3>
+        <div class="fig" id="curve"></div>
+        <p class="hint">Dots: exact simulation. Line: theory, sin²((2k+1)θ). Dashed: random guessing. The chance rises, peaks and then falls again. That fall is interference: a classical search never gets worse by trying more.</p>
+      </div>
+      <div class="card">
+        <h3>What each round does</h3>
+        <ol class="steps">
+          <li><b>Start.</b> Hadamard gates put every plan in play with the same weight.</li>
+          <li><b>Oracle.</b> One checker qubit per rule turns on when the rule is obeyed. If every checker is on (and the preferred courses picked slot A), the plan's sign is flipped. The checkers are then reset.</li>
+          <li><b>Diffuser.</b> Every weight is reflected about the average. The flipped plans grow; the rest shrink.</li>
+          <li><b>Measure.</b> After the best number of rounds, a valid plan comes out most of the time.</li>
+        </ol>
+        <div id="curveTable"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="tt-top"><h3>The circuit (one round)</h3><span class="hint" id="circHint"></span></div>
+      <div class="circuit" id="circuit"><span class="hint">Drawing…</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>On a real quantum computer</h2>
+    <p class="lede">Saved results from <code>results/</code> for the project's own problem. They don't change with your edits, and nothing on this page contacts IBM.</p>
+    <div class="two">
+      <div class="card">
+        <h3 id="hwTitle">IBM run</h3>
+        <div class="metrics small" id="hwMetrics"></div>
+        <div id="hwCounts" class="hbars"></div>
+        <p class="hint" id="hwHint"></p>
+      </div>
+      <div class="card">
+        <h3>Effect of noise (simulated)</h3>
+        <div class="fig" id="noise"></div>
+        <p class="hint">Success rate as gate errors grow. The 3-course circuit (5 qubits) holds up much better than the 4-course one (7 qubits).</p>
+      </div>
+    </div>
+    <div class="two">
+      <div class="card"><h3>Circuit size after compiling</h3><div class="scroll" id="ledger"></div></div>
+      <div class="card"><h3>Classical checks vs Grover oracle calls</h3><div class="scroll" id="cost"></div></div>
+    </div>
+  </div>
+</section>
+
+<footer class="band foot"><div class="wrap">GUC Clash Oracle · QubitGUC Hackathon, IBM Qiskit Fall Fest 2026. Course names and rooms are illustrative GUC-style examples. Quantum work: <code>backend/</code> (Qiskit, simulator).</div></footer>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
