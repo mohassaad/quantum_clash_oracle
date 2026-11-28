@@ -332,7 +332,7 @@ function renderAnswer() {
   const bits = R.answer;
   $("#bits").innerHTML = bits ? `<span class="ket">|</span>${[...bits].map((b, i) => `<span class="b" style="--c:${color(i)}">${b}</span>`).join("")}<span class="ket">⟩</span>` : `<span class="ket">|?⟩</span>`;
   const pill = $("#pill");
-  if (R.answer && R.answer_valid) { pill.textContent = `Valid timetable · found in ${pct(R.counts[R.answer] / R.shots)} of shots`; pill.style.setProperty("--p", "var(--good)"); }
+  if (R.answer && R.answer_valid) { pill.textContent = `Valid timetable · found in ${pct(R.counts[R.answer] / R.shots)} of shots`; pill.style.setProperty("--p", "var(--accent)"); }
   else if (R.answer) { pill.textContent = "Most frequent plan is not valid"; pill.style.setProperty("--p", "var(--bad)"); }
   else if (!R.valid.length) { pill.textContent = "No valid timetable exists"; pill.style.setProperty("--p", "var(--bad)"); }
   else { pill.textContent = "Every plan works: nothing to search"; pill.style.setProperty("--p", "var(--mute)"); }
@@ -463,7 +463,7 @@ function renderTimetable() {
 
   $("#legend").innerHTML = R.courses.map((c, i) => `<span><i class="sw" style="--c:${color(i)}"></i>${esc(c.short)}${c.prefer ? " (prefers A)" : ""}</span>`).join("")
     + (R.fixed.length ? `<span><i class="sw" style="--c:var(--fixed)"></i>Other classes (sample)</span>` : "")
-    + `<span><i class="sw" style="--c:var(--bad)"></i>Clash</span><span><i class="sw" style="--c:var(--blue);opacity:.3"></i>Candidate slots</span>`;
+    + `<span><i class="sw" style="--c:var(--bad)"></i>Clash</span><span><i class="sw" style="--c:var(--line2)"></i>Candidate slots</span>`;
 }
 
 // ---------------------------------------------------------------- counts
@@ -516,14 +516,14 @@ function renderCurve() {
     const step = W < 420 && kmax > 8 ? 2 : 1;
     for (let k = 0; k <= kmax; k += step) s += `<text x="${x(k)}" y="${H - 14}" text-anchor="middle">${k}</text>`;
     s += `<text x="${(L + W - Rm) / 2}" y="${H - 1}" text-anchor="middle">Grover rounds</text>`;
-    s += `<line x1="${L}" x2="${W - Rm}" y1="${y(M / N)}" y2="${y(M / N)}" stroke="var(--warn)" stroke-dasharray="5 4"/>`;
+    s += `<line x1="${L}" x2="${W - Rm}" y1="${y(M / N)}" y2="${y(M / N)}" stroke="var(--faint)" stroke-dasharray="4 4"/>`;
     let d = "";
     for (let i = 0; i <= 200; i++) { const k = (i / 200) * kmax; d += (i ? "L" : "M") + x(k).toFixed(1) + "," + y(Math.sin((2 * k + 1) * theta) ** 2).toFixed(1); }
-    s += `<path d="${d}" fill="none" stroke="var(--violet)" stroke-width="2" stroke-opacity=".8"/>`;
-    s += `<line x1="${x(R.rounds)}" x2="${x(R.rounds)}" y1="${T}" y2="${H - B}" stroke="var(--blue)" stroke-dasharray="3 3"/>`;
-    for (const r of rows) s += `<circle cx="${x(r.k)}" cy="${y(r.p)}" r="${r.k === R.rounds ? 6 : 4}" fill="var(--cyan)" style="filter:drop-shadow(0 0 ${r.k === R.rounds ? 8 : 4}px #3ee6ff)"/>`;
+    s += `<path d="${d}" fill="none" stroke="var(--line2)" stroke-width="1.5"/>`;
+    s += `<line x1="${x(R.rounds)}" x2="${x(R.rounds)}" y1="${T}" y2="${H - B}" stroke="var(--ink2)" stroke-dasharray="2 3"/>`;
+    for (const r of rows) s += `<circle cx="${x(r.k)}" cy="${y(r.p)}" r="${r.k === R.rounds ? 6 : 4}" fill="var(--accent)"/>`;
     const lx = Math.min(x(R.rounds) + 8, W - 130);
-    s += `<text x="${lx}" y="${T + 12}" style="fill:var(--blue);font-weight:600">your run: ${R.rounds} round${R.rounds === 1 ? "" : "s"}</text>`;
+    s += `<text x="${lx}" y="${T + 12}" style="fill:var(--ink);font-weight:500">your run: ${R.rounds} round${R.rounds === 1 ? "" : "s"}</text>`;
     return s + "</svg>";
   });
   $("#curveTable").innerHTML = `<div class="scroll"><table class="data"><thead><tr><th>Rounds</th><th>P(valid), simulation</th><th>Theory</th></tr></thead><tbody>${rows.map((r) => `<tr${r.k === R.rounds ? ' style="font-weight:700"' : ""}><td>${r.k}${r.k === R.best_rounds ? " (best)" : ""}</td><td>${pct(r.p)}</td><td>${pct(r.theory)}</td></tr>`).join("")}</tbody></table></div>`;
@@ -569,7 +569,7 @@ async function loadResults() {
   if (data.noise.length) {
     const series = [...new Set(data.noise.map((r) => r.circuit))];
     const ps = [...new Set(data.noise.map((r) => r.p))].sort((a, b) => a - b);
-    const cols = ["var(--good)", "var(--violet)"];
+    const cols = ["var(--accent)", "var(--ink2)"];
     drawInto($("#noise"), (W, H) => {
       const L = 40, Rm = 70, T = 14, B = 34, x = (i) => L + (i / (ps.length - 1)) * (W - L - Rm), y = (p) => T + (1 - p) * (H - T - B);
       let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Success rate against noise">`;
