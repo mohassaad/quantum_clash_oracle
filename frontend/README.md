@@ -53,6 +53,21 @@ round, exact simulation against theory), and the real quantum computer: your liv
 and the saved results in `results/`.
 
 After every run a short note appears under the tab bar, for example *Solved: 0110 · 96% on the simulator*.
+When a run finishes or the circuit changes while you are on another tab, a small badge with a count
+appears on that tab (Circuit for a new circuit, Analysis for new results); opening the tab clears it.
+A new circuit also brings a note with an *Open* button that jumps to the Circuit tab.
+
+### Light and dark
+
+The page follows the system setting on first load and remembers your choice. Dark is the original
+navy look; light is warm paper. Five elements keep the original style in both: the cyan title, the
+animated atom logo, the multicolour answer digits, the round-by-round graph and the coloured circuit
+(Qiskit's `iqp-dark` style in dark, its light `iqp` style in light; each is drawn and cached per theme).
+
+The switch in the header is a qubit: light = |0⟩, dark = |1⟩. Click it or press Space/Enter, or drag
+the thumb: while you drag it shows H and the page is half light, half dark; on release it collapses
+to one side and the new theme opens as a circle from the thumb (View Transitions API; a plain fade
+where that is missing; instant with reduced motion).
 
 ### Real quantum computer (optional)
 
@@ -85,8 +100,8 @@ and the page polls it: connecting → queued → running → done.
 | `hardware_jobs.py` | Real IBM runs, asynchronous with polling; reuses `backend/hardware.py` |
 | `timetable.py` | Rule detection, placing courses in the week, clash finding |
 | `sample_week.py` | Default data. The four courses come from `backend/rules.py`; the week, slot times and the grey "other classes" are **sample data** |
-| `templates/index.html`, `static/style.css`, `static/app.js` | The page: light editorial look (Newsreader, IBM Plex), one accent colour; the liquid-glass tab bar is the only glass |
-| `templates/_logo.svg` | The logo: a timetable grid with one chosen cell. Inlined in the page header and served as `/logo.svg` (also the browser-tab icon) |
+| `templates/index.html`, `static/style.css`, `static/app.js` | The page: editorial layout (Newsreader, IBM Plex) in a light and a dark theme; the liquid-glass tab bar is the only glass |
+| `templates/_logo.svg` | The animated logo: three electron orbits around a timetable grid. Inlined in the page header (follows the theme) and served as `/logo.svg` (also the browser-tab icon) |
 | `tests/` | `test_frontend.py` (logic), `test_app.py` (API), `test_frontend_v2.py` (new features), `test_hardware_jobs.py` (real-hardware path with fake IBM objects) |
 
 ## API
