@@ -1167,7 +1167,19 @@ function ibmState() {
   return { ok: true, why: `${r.qubits} qubits, ${Math.min(S.shots, a.max_shots)} shots.` };
 }
 
+// the sidebar's status line: what runs the searches, and whether IBM hardware is reachable
+function renderSideStatus() {
+  const busy = hwJob && !["done", "error"].includes(hwJob.status);
+  const [text, kind] = busy ? [`IBM job ${hwJob.status}${hwJob.backend ? ` on ${hwJob.backend}` : ""}`, "busy"]
+    : !HWA ? ["Simulator · checking IBM…", ""]
+    : HWA.available ? ["Simulator · IBM quantum available", "ok"] : ["Simulator · IBM not connected", "off"];
+  $("#sideStatusText").textContent = text;
+  $("#sideStatus").className = `tb-status ${kind}`;
+  $("#sideStatus").title = HWA && !HWA.available ? HWA.message || "" : "";
+}
+
 function renderIbm() {
+  renderSideStatus();
   const st = ibmState();
   for (const id of ["ibmCircuit", "ibmAnalysis"]) {
     const box = document.getElementById(id);
@@ -1549,7 +1561,7 @@ function initTabs(onChange) {
     list.setAttribute("aria-orientation", PHONE.matches ? "horizontal" : "vertical");
     const sw = $("#themeToggle"), brand = $(".brand");
     if (PHONE.matches) { $(".headbar").appendChild(sw); $(".headbar").prepend(brand); }
-    else { $("#sideFoot").appendChild(sw); $("#sideTop").prepend(brand); }    // desktop: logo and title in the sidebar
+    else { $("#sideTheme").appendChild(sw); $("#sideTop").prepend(brand); }   // desktop: logo and title in the sidebar
   };
   PHONE.addEventListener("change", layout);
   layout();

@@ -279,7 +279,10 @@
     <span class="tb-badge" data-badge="2" style="--i:2" hidden>1</span>
   </div>
   <!-- desktop sidebar only: the theme switch moves here (bottom of the sidebar) -->
-  <div class="tb-foot" id="sideFoot"><span class="tb-foot-label">Theme</span></div>
+  <div class="tb-foot" id="sideFoot">
+    <div class="tb-theme" id="sideTheme"><span class="tb-foot-label"><b data-t="light">Light</b> / <b data-t="dark">Dark</b></span></div>
+    <p class="tb-status" id="sideStatus" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="sideStatusText">Simulator</span></p>
+  </div>
 </nav>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
