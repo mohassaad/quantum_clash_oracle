@@ -44,7 +44,7 @@ function solve(note) {
   const hit = CACHE.get(k);
   if (hit) {                                     // this exact problem was solved before: instant
     ++reqId; ctl?.abort();
-    applyResult(hit, null);
+    applyResult(structuredClone(hit), null);     // a copy: edits to the current result never reach the cache
     return;
   }
   preview();
@@ -61,7 +61,7 @@ function viewState(state) {
 }
 
 function cacheSet(k, data) {
-  CACHE.set(k, data);
+  CACHE.set(k, structuredClone(data));           // the cache keeps its own copy (rule clicks edit R in place)
   if (CACHE.size > 120) CACHE.delete(CACHE.keys().next().value);
 }
 

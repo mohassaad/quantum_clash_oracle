@@ -154,6 +154,7 @@ function wire() {
   $("#rPlus").addEventListener("click", () => bump(1));
   $("#shots").addEventListener("change", (ev) => { S.shots = +ev.target.value; solve(`${S.shots} shots`); });
   $("#resample").addEventListener("click", () => { S.seed += 1; solve("Ran the simulation again with new random samples"); });
+  $("#replay").addEventListener("click", replayRounds);
   $("#showFixed").addEventListener("change", (ev) => { S.showFixed = ev.target.checked; solve(S.showFixed ? "Showing the other classes" : "Hiding the other classes"); });
   $("#view").addEventListener("change", (ev) => { S.view = ev.target.value; renderTimetable(); });
   $("#plans").addEventListener("click", (ev) => {
