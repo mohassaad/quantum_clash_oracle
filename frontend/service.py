@@ -95,7 +95,7 @@ def parse_problem(data):
         "rounds": rounds,
         "shots": shots,
         "seed": int(data.get("seed") or 7),
-        "show_fixed": bool(data.get("show_fixed", True)),
+        "show_fixed": bool(data.get("show_fixed", False)),
     }
 
 
