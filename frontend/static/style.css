@@ -708,3 +708,52 @@ table.week{height:auto}
 /* one sidebar control is enough: the labelled button at the bottom replaces the small icon at the top */
 @media (min-width:900px){.tb-top .side-collapse{display:none}}
 @media (max-width:640px){.circstats{grid-template-columns:1fr 1fr}.circstats .metric{border-left:0;padding-left:0}}
+
+/* ======================================================================
+   Timetable: the two contested slots are stages, the decided courses are tiles (qubit value,
+   room and doctor, share of Grover's shots), clash rules are threads between tiles, and a new
+   answer collapses out of superposition.
+   ====================================================================== */
+.tt-grid{position:relative}
+.week th.stagecol{color:var(--accent)}
+.week td.t.stagerow b{color:var(--accent)}
+.week td.stage{background:color-mix(in srgb,var(--accent) 6%,var(--bg));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 45%,transparent)}
+html[data-theme=dark] .week td.stage{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 55%,transparent),inset 0 0 26px color-mix(in srgb,var(--accent) 12%,transparent)}
+.week td.stage.hot{background:var(--bad-soft);box-shadow:inset 0 0 0 1.5px var(--bad)}
+.optmark em{font-style:normal;text-transform:none;color:var(--accent);margin-left:3px}
+.week td.stage.hot .optmark em{color:var(--bad)}
+
+.class.tile{position:relative;display:block;padding:6px 9px 7px 10px;margin:0 0 6px;white-space:normal;
+  border:1px solid color-mix(in srgb,var(--c) 35%,transparent);border-left:3px solid var(--c);border-radius:6px;
+  background:color-mix(in srgb,var(--c) 10%,var(--paper));transition:opacity .2s var(--ease),box-shadow .2s var(--ease)}
+html[data-theme=dark] .class.tile{background:color-mix(in srgb,var(--c) 12%,var(--paper));box-shadow:0 0 16px color-mix(in srgb,var(--c) 16%,transparent)}
+.class.tile b{display:block;padding-right:30px;font-size:13px;line-height:1.3}
+.class.tile i{display:block;font-style:normal;font-size:11.5px;color:var(--mute);margin:1px 0 0}
+.tket{position:absolute;top:5px;right:7px;font:500 11.5px var(--mono);color:var(--c)}
+.pbar{display:block;height:3px;margin-top:6px;border-radius:2px;background:color-mix(in srgb,var(--c) 20%,transparent);overflow:hidden}
+.pbar span{display:block;height:100%;width:calc(var(--p,0) * 100%);background:var(--c);border-radius:2px}
+.pnum{display:block;margin-top:2px;font:400 10.5px var(--mono);color:var(--mute)}
+.class.tile:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.class.tile.bad{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
+.ttkey{margin:10px 0 0;font-size:12.5px}
+
+svg.threads{position:absolute;left:0;top:0;z-index:2;pointer-events:none;overflow:visible;animation:threads-in .45s var(--ease)}
+.thread path{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-dasharray:5 5;opacity:.5;transition:opacity .2s var(--ease),stroke-width .2s var(--ease)}
+.thread text{font:500 11px var(--mono);fill:var(--ink2);text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;opacity:0;transition:opacity .2s var(--ease)}
+.thread.bad path{stroke:var(--bad);stroke-dasharray:none;stroke-width:2.2;opacity:.95}
+.thread.bad text{fill:var(--bad);text-anchor:start;opacity:1}
+.thread.lit path{opacity:1;stroke-width:2.4}
+.thread.lit text{opacity:1}
+.tt-grid.focus .thread:not(.lit){opacity:.12}
+.tt-grid.focus .class:not(.rel){opacity:.3}
+@keyframes threads-in{from{opacity:0}}
+
+/* the collapse: start between the two stages, split into both, the copy in the other stage fades */
+.tt-grid.collapsing svg.threads{display:none}
+.class.tile.collapse-in{animation:collapse-in 1.1s var(--ease) var(--d,0ms) both}
+@keyframes collapse-in{0%{transform:translate(var(--dx),var(--dy)) scale(.97);opacity:.45;filter:blur(2px)}45%{filter:blur(0);opacity:.7}100%{transform:none;opacity:1}}
+.class.tile.ghost{z-index:3;margin:0;pointer-events:none;animation:ghost-out 1.1s var(--ease) var(--d,0ms) both}
+@keyframes ghost-out{0%{transform:translate(var(--gx),var(--gy)) scale(.97);opacity:.45;filter:blur(2px)}45%{transform:none;opacity:.4;filter:blur(0)}100%{transform:scale(.94);opacity:0;filter:blur(3px)}}
+@media (prefers-reduced-motion:reduce){svg.threads,.class.tile.collapse-in,.class.tile.ghost{animation:none}}
+.thread.side text{text-anchor:start}
+@media (max-width:640px){.ttkey{display:none}}

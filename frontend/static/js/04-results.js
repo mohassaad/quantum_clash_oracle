@@ -239,26 +239,41 @@ function renderTimetable() {
   const hot = new Set(clashes.flatMap(([a, b]) => (visible(entries[a]) || visible(entries[b]) ? [entries[a].day + entries[a].slot] : [])));
   const cand = new Set(R.options.map((o) => o[0] + o[1]));
 
-  // one line per class (name and room); details and clash reasons in the tooltip
+  // decided courses are tiles: qubit value, room and doctor, and the share of Grover's shots that put
+  // the course in this slot; the fixed sample classes stay quiet one-liners
+  const m = marginals();
   const card = ({ e, idx }) => {
     const why = clashes.filter(([a, b]) => a === idx || b === idx)
       .map(([a, b, r]) => `Clash with ${entries[a === idx ? b : a].short}: ${r.join(", ")}`);
-    const style = e.decision ? ` style="--c:${color(e.i)}"` : "";
-    const tip = [e.name, [e.room, e.lecturer, e.group].filter(Boolean).join(" · "), ...why].filter(Boolean).join("\n");
-    return `<div class="class${e.decision ? "" : " fx"}${why.length ? " bad" : ""}"${style} title="${esc(tip)}"><b>${esc(e.name)}</b><i>${esc(e.room || "")}</i></div>`;
+    if (!e.decision) {
+      const tip = [e.name, [e.room, e.lecturer, e.group].filter(Boolean).join(" · "), ...why].filter(Boolean).join("\n");
+      return `<div class="class fx${why.length ? " bad" : ""}" title="${esc(tip)}"><b>${esc(e.name)}</b><i>${esc(e.room || "")}</i></div>`;
+    }
+    const bit = +plan[e.i];
+    const prob = m ? (bit ? m[e.i] : 1 - m[e.i]) : null;
+    const share = prob === null ? "" : prob > 0 && prob < 0.01 ? "<1%" : `${Math.round(100 * prob)}%`;
+    const who = (e.lecturer || "").replace(/^Dr\.?\s+/, "");
+    const tip = [e.name, [e.room, e.lecturer, e.group].filter(Boolean).join(" · "),
+      prob === null ? "" : `${share} of Grover's shots put ${e.short} in slot ${"AB"[bit]}`, ...why].filter(Boolean).join("\n");
+    return `<div class="class tile${why.length ? " bad" : ""}" data-q="${e.i}" tabindex="0" style="--c:${color(e.i)}${prob === null ? "" : `;--p:${prob.toFixed(3)}`}" title="${esc(tip)}">
+      <span class="tket" aria-label="qubit value">|${bit}⟩</span><b>${esc(e.name)}</b><i>${esc([e.room, who].filter(Boolean).join(" · "))}</i>
+      ${prob === null ? "" : `<span class="pbar" aria-hidden="true"><span></span></span><span class="pnum">${share} of shots</span>`}</div>`;
   };
   const cell = (d, s) => shown.filter(({ e }) => e.day === d && e.slot === s).map(card).join("");
 
-  let grid = `<div class="scroll tt-grid"><table class="week"><thead><tr><th class="t"></th>${D.days.map((d) => `<th>${d}</th>`).join("")}</tr></thead><tbody>`;
+  const stageDays = new Set(R.options.map((o) => o[0])), stageRows = new Set(R.options.map((o) => o[1]));
+  let grid = `<div class="scroll tt-grid"><table class="week"><thead><tr><th class="t"></th>${D.days.map((d) => `<th${stageDays.has(d) ? ' class="stagecol"' : ""}>${d}</th>`).join("")}</tr></thead><tbody>`;
   D.slots.forEach((s, k) => {
-    grid += `<tr><td class="t" title="${esc(s.label)}, ${esc(s.time)}"><b>${esc(s.label)}</b><span>${esc(s.time)}</span></td>`;
+    grid += `<tr><td class="t${stageRows.has(k + 1) ? " stagerow" : ""}" title="${esc(s.label)}, ${esc(s.time)}"><b>${esc(s.label)}</b><span>${esc(s.time)}</span></td>`;
     for (const d of D.days) {
       const opt = R.options.findIndex((o) => o[0] === d && o[1] === k + 1);
-      grid += `<td class="${hot.has(d + (k + 1)) ? "hot" : cand.has(d + (k + 1)) ? "cand" : ""}" data-cell="${d}|${k + 1}">${opt >= 0 ? `<span class="optmark">Slot ${"AB"[opt]}</span>` : ""}${cell(d, k + 1)}</td>`;
+      const cls = [hot.has(d + (k + 1)) ? "hot" : "", cand.has(d + (k + 1)) ? "cand stage" : ""].filter(Boolean).join(" ");
+      grid += `<td class="${cls}" data-cell="${d}|${k + 1}">${opt >= 0 ? `<span class="optmark">Slot ${"AB"[opt]} <em>|${opt}⟩</em></span>` : ""}${cell(d, k + 1)}</td>`;
     }
     grid += "</tr>";
   });
-  grid += "</tbody></table></div>";
+  grid += `</tbody></table></div><p class="hint ttkey">Threads are the clash rules: dashed when the two courses are kept apart, red when they clash.
+    The bar on a course is the share of Grover's shots that put it in that slot. Hover or focus a course to see its rules.</p>`;
   let list = `<div class="ttlist">`;
   for (const d of D.days) {
     const rows = D.slots.map((s, k) => ({ s, html: cell(d, k + 1) })).filter((r) => r.html);
@@ -267,6 +282,131 @@ function renderTimetable() {
   list += shown.length ? "</div>" : `<p class="hint">Nothing scheduled for this view.</p></div>`;
   $("#timetable").innerHTML = grid + list;
   if (PICK) document.querySelectorAll("#timetable td[data-cell]").forEach((td) => { td.tabIndex = 0; });
+  timetableFx(plan);
+}
+
+// ---------------------------------------------------------------- timetable: clash threads and the collapse
+let lastCollapse = null;
+let threadRO = null;
+
+// share of the shots that put each course in slot B (bit 1); null before Grover's counts arrive
+function marginals() {
+  const counts = R.counts || {}, total = Object.values(counts).reduce((a, b) => a + b, 0);
+  if (!total || R.pending) return null;
+  return R.courses.map((_, q) => Object.entries(counts).reduce((n, [p, c]) => n + (p[q] === "1" ? c : 0), 0) / total);
+}
+
+function timetableFx(plan) {
+  const wrap = $("#timetable .tt-grid");
+  if (!wrap) return;
+  wrap.dataset.plan = plan;
+  hookThreads(wrap);
+  if (!threadRO) threadRO = new ResizeObserver(() => { const w = $("#timetable .tt-grid"); if (w && !w.classList.contains("collapsing")) drawThreads(w); });
+  threadRO.disconnect();
+  threadRO.observe(wrap);
+  // the collapse plays on first load, when the answer changes, and for New shots; an edit that keeps
+  // the same answer updates quietly. Never with reduced motion.
+  const k = `${plan}|${S.seed}|${R.options.join("/")}`;
+  const fresh = !R.pending && plan === R.answer && marginals() && k !== lastCollapse;
+  if (fresh) lastCollapse = k;
+  if (fresh && wrap.offsetParent && !matchMedia("(prefers-reduced-motion: reduce)").matches) collapse(wrap, plan);
+  else drawThreads(wrap);
+}
+
+function drawThreads(wrap) {
+  wrap.querySelector("svg.threads")?.remove();
+  const table = wrap.querySelector("table");
+  if (!table || !wrap.offsetParent || !R) return;
+  const base = wrap.getBoundingClientRect();
+  const box = (el) => { const r = el.getBoundingClientRect(); return { x: r.left - base.left + wrap.scrollLeft, y: r.top - base.top + wrap.scrollTop, w: r.width, h: r.height }; };
+  const tiles = new Map([...wrap.querySelectorAll(".tile[data-q]")].map((t) => [+t.dataset.q, t]));
+  const W = table.scrollWidth, H = table.scrollHeight;
+  let svg = `<svg class="threads" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
+  let lane = 0;                                        // each bracket gets its own lane, so threads never overlap
+  for (const r of R.rules) {
+    if (!r.on) continue;
+    const [a, b] = r.pair, ta = tiles.get(a), tb = tiles.get(b);
+    if (!ta || !tb) continue;
+    const A = box(ta), B = box(tb), same = ta.parentElement === tb.parentElement;
+    const label = r.reasons.map((x) => x.replace(/^same /, "")).join(", ");
+    let d, lx, ly;
+    if (same) {                                        // both in one cell: a red loop beside the cell
+      const x1 = A.x + A.w, y1 = A.y + A.h / 2, x2 = B.x + B.w, y2 = B.y + B.h / 2, bulge = 22 + Math.abs(y2 - y1) * 0.35;
+      d = `M${x1},${y1} C${x1 + bulge},${y1} ${x2 + bulge},${y2} ${x2},${y2}`;
+      lx = Math.max(x1, x2) + bulge * 0.8; ly = (y1 + y2) / 2 + 4;
+    } else {
+      const [Lf, Rt] = A.x < B.x ? [A, B] : [B, A];
+      const x1 = Lf.x + Lf.w, y1 = Lf.y + Lf.h / 2, x2 = Rt.x, y2 = Rt.y + Rt.h / 2;
+      if (x2 - x1 > 60) {                              // stages far apart in a row: a gentle S between facing edges
+        const mx = (x1 + x2) / 2;
+        d = `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`; lx = mx; ly = (y1 + y2) / 2 - 6;
+      } else {                                         // stages close or stacked: a bracket out to the right, in its own lane
+        const ya = A.y + A.h / 2, yb = B.y + B.h / 2, xa = A.x + A.w, xb = B.x + B.w;
+        const lx0 = Math.max(xa, xb) + 16 + lane++ * 11, rr = Math.min(9, Math.abs(yb - ya) / 2), dir = yb > ya ? 1 : -1;
+        d = `M${xa},${ya} H${lx0 - rr} Q${lx0},${ya} ${lx0},${ya + dir * rr} V${yb - dir * rr} Q${lx0},${yb} ${lx0 - rr},${yb} H${xb}`;
+        lx = lx0 + 6; ly = (ya + yb) / 2 + 4;
+      }
+    }
+    const side = !same && lx > (A.x + A.w) ? " side" : "";   // labels on a bracket lane read left to right from the lane
+    svg += `<g class="thread${same ? " bad" : ""}${side}" data-a="${a}" data-b="${b}"><path d="${d}"/><text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}">${esc(label)}</text></g>`;
+  }
+  wrap.insertAdjacentHTML("beforeend", svg + "</svg>");
+}
+
+// hover or focus a course: its threads light up with their reasons, unrelated classes fade
+function hookThreads(wrap) {
+  const lit = (q) => {
+    wrap.classList.toggle("focus", q !== null);
+    const rel = new Set(q === null ? [] : [q]);
+    wrap.querySelectorAll(".thread").forEach((g) => {
+      const on = q !== null && (+g.dataset.a === q || +g.dataset.b === q);
+      g.classList.toggle("lit", on);
+      if (on) { rel.add(+g.dataset.a); rel.add(+g.dataset.b); }
+    });
+    wrap.querySelectorAll(".class").forEach((t) => t.classList.toggle("rel", t.dataset.q !== undefined && rel.has(+t.dataset.q)));
+  };
+  const tileOf = (ev) => ev.target.closest?.(".tile[data-q]");
+  wrap.addEventListener("pointerover", (ev) => { const t = tileOf(ev); lit(t ? +t.dataset.q : null); });
+  wrap.addEventListener("pointerleave", () => lit(null));
+  wrap.addEventListener("focusin", (ev) => { const t = tileOf(ev); if (t) lit(+t.dataset.q); });
+  wrap.addEventListener("focusout", () => lit(null));
+}
+
+// Superposition, then measurement: every course starts between its two slots, splits into both,
+// and the copy in the slot it did not get fades away. One course after another.
+function collapse(wrap, plan) {
+  const base = wrap.getBoundingClientRect();
+  const cellOf = (bit) => wrap.querySelector(`td[data-cell="${R.options[bit][0]}|${R.options[bit][1]}"]`);
+  const stacked = new Map();
+  let k = 0;
+  wrap.classList.add("collapsing");
+  for (const t of wrap.querySelectorAll(".tile[data-q]")) {
+    const bit = +plan[+t.dataset.q], other = cellOf(1 - bit);
+    if (!other) continue;
+    const tr = t.getBoundingClientRect(), orr = other.getBoundingClientRect();
+    const n = stacked.get(other) || 0;
+    stacked.set(other, n + 1);
+    // where the ghost sits: inside the other stage, under its label and any ghosts already there
+    const gx = orr.left + 7 - base.left + wrap.scrollLeft;
+    const gy = orr.top + 22 + n * (tr.height + 6) - base.top + wrap.scrollTop;
+    const hx = tr.left - base.left + wrap.scrollLeft, hy = tr.top - base.top + wrap.scrollTop;
+    const mx = (gx + hx) / 2, my = (gy + hy) / 2;               // the midpoint: in both places at once
+    const g = t.cloneNode(true);
+    g.classList.add("ghost");
+    g.removeAttribute("tabindex"); g.removeAttribute("title"); g.removeAttribute("data-q");
+    g.style.cssText += `;position:absolute;left:${gx}px;top:${gy}px;width:${Math.min(tr.width, orr.width - 14)}px;--gx:${mx - gx}px;--gy:${my - gy}px;--d:${k * 140}ms`;
+    g.querySelector(".tket").textContent = `|${1 - bit}⟩`;
+    wrap.appendChild(g);
+    t.style.setProperty("--dx", `${mx - hx}px`); t.style.setProperty("--dy", `${my - hy}px`); t.style.setProperty("--d", `${k * 140}ms`);
+    t.classList.add("collapse-in");
+    k++;
+  }
+  setTimeout(() => {
+    wrap.querySelectorAll(".ghost").forEach((g) => g.remove());
+    wrap.querySelectorAll(".collapse-in").forEach((t) => t.classList.remove("collapse-in"));
+    wrap.classList.remove("collapsing");
+    if (wrap.isConnected) drawThreads(wrap);
+  }, 1250 + k * 140);
 }
 
 // ---------------------------------------------------------------- counts

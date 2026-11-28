@@ -53,7 +53,15 @@ nothing is covered.
   and a *View* filter (everyone, one group, lecturer or room).
 - A **guide** above the grid when there is nothing to search (no rule and no preference, as when a
   custom timetable starts) or no valid plan, with buttons to edit a course or jump to the clash rules.
-- **The grid**: full course names (they wrap instead of being cut off), with the room under each.
+- **The grid**: the two candidate slots are lit as stages (**Slot A |0⟩**, **Slot B |1⟩**, with their
+  day and row highlighted). Each course is a tile: its qubit value, room and doctor, and a bar with the
+  share of Grover's shots that put it in that slot. **Clash rules are drawn as threads** between the
+  tiles: dashed when the two courses are kept apart, red loops when they clash (try plan 0000).
+  Hover or focus a course and its threads light up with their reasons while the rest fades.
+- **Superposition, then collapse**: on first load, when the answer changes, and after *New shots*,
+  every course starts between its two slots, splits into both, and the copy in the slot it did not
+  get fades away, one course after another. An edit that keeps the same answer updates quietly;
+  nothing moves with reduced motion. On a phone the grid becomes a list of days with the same tiles.
 - **Setup** under the grid: the two slots (and the grey sample classes), the clash rules (click to
   switch off or on, or add your own) and the Grover settings (best or chosen rounds, shots).
 
