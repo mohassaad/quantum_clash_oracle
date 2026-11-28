@@ -46,3 +46,13 @@ def test_custom_courses_get_their_own_colours(client):
     r = client.post("/api/solve", json={"courses": courses, "options": d["options"]}).get_json()
     colours = [c["color"] for c in r["courses"]]
     assert colours == d["colors"][:3] and len(set(colours)) == 3
+
+
+def test_course_can_prefer_slot_b(client, example):
+    r = client.post("/api/solve", json={**example, "prefs": [], "prefs_b": [0]}).get_json()
+    assert r["valid"] == ["1001"] and r["answer"] == "1001" and r["stage"] == 2
+    assert r["courses"][0]["prefer_slot"] == "B"
+    both = client.post("/api/solve", json={**example, "prefs": [0], "prefs_b": [0]})
+    assert both.status_code == 400
+    circ = client.post("/api/circuit", json={**example, "prefs": [], "prefs_b": [0]})
+    assert circ.status_code == 200 and circ.headers["X-Rounds"] == "3"

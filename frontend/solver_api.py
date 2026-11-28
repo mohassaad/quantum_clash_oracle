@@ -7,7 +7,7 @@ solver_api.py  --  the one link between the front end and backend/
   suggest(...)                  plain-language advice, as (level, text) pairs
 
 Rules are pairs (i, j) of course indices that must pick different slots.
-Prefs are course indices that should pick slot 0.
+Prefs are course indices that should pick slot 0; prefs_b those that should pick slot 1.
 """
 import threading
 from functools import partial
@@ -37,23 +37,28 @@ def normalize_rules(rules):
     return sorted(out)
 
 
-def check_size(n, rules, prefs=()):
+def check_size(n, rules, prefs=(), prefs_b=()):
     if not MIN_COURSES <= n <= MAX_COURSES:
         raise ValueError(f"use between {MIN_COURSES} and {MAX_COURSES} courses (got {n})")
     for a, b in rules:
         if not (0 <= a < n and 0 <= b < n):
             raise ValueError(f"rule ({a}, {b}) refers to a course that does not exist")
-    for q in prefs:
+    for q in list(prefs) + list(prefs_b):
         if not 0 <= q < n:
             raise ValueError(f"preference for course {q}, which does not exist")
+    if set(prefs) & set(prefs_b):
+        raise ValueError("a course cannot prefer both slots")
     qubits = n + len(rules)
     if qubits > MAX_QUBITS:
         raise ValueError(f"{qubits} qubits needed ({n} courses + {len(rules)} rules); "
                          f"the limit is {MAX_QUBITS}. Remove some rules or courses.")
 
 
-def make_oracle(n, rules, prefs=()):
-    prefs = list(prefs)
+def make_oracle(n, rules, prefs=(), prefs_b=()):
+    prefs, prefs_b = list(prefs), list(prefs_b)
+    if prefs_b:
+        return partial(oracle_rules_and_preference, must_differ=list(rules), prefer_0=prefs,
+                       n_decision=n, prefer_1=prefs_b)
     if prefs:
         return partial(oracle_rules_and_preference, must_differ=list(rules), prefer_0=prefs, n_decision=n)
     if not rules:
@@ -61,36 +66,37 @@ def make_oracle(n, rules, prefs=()):
     return partial(oracle_hard_rules, must_differ=list(rules), n_decision=n)
 
 
-def build(n, rules, prefs, rounds, measure=True, barriers=False):
+def build(n, rules, prefs, rounds, measure=True, barriers=False, prefs_b=()):
     rules = normalize_rules(rules)
     with QISKIT_LOCK:
-        return build_circuit(make_oracle(n, rules, prefs), rounds, measure=measure,
+        return build_circuit(make_oracle(n, rules, prefs, prefs_b), rounds, measure=measure,
                          n_decision=n, n_qubits=n + len(rules), barriers=barriers)
 
 
-def solve(n, rules, prefs=(), shots=1024, rounds=None, seed=None, names=None):
+def solve(n, rules, prefs=(), shots=1024, rounds=None, seed=None, names=None, prefs_b=()):
     """Run the classical check and Grover search. Returns a plain dict (no circuit)."""
     rules = normalize_rules(rules)
     prefs = sorted({int(q) for q in prefs})
-    check_size(n, rules, prefs)
+    prefs_b = sorted({int(q) for q in prefs_b})
+    check_size(n, rules, prefs, prefs_b)
 
-    valid, checks = classical_valid_plans(rules, prefer_0=prefs, n_decision=n)
+    valid, checks = classical_valid_plans(rules, prefer_0=prefs, n_decision=n, prefer_1=prefs_b)
     n_states = 2 ** n
     result = {
-        "n": n, "rules": rules, "prefs": prefs, "qubits": n + len(rules),
+        "n": n, "rules": rules, "prefs": prefs, "prefs_b": prefs_b, "qubits": n + len(rules),
         "n_states": n_states, "classical_checks": checks, "valid": valid,
         "counts": {}, "rounds": 0, "best_rounds": None,
         "success_rate": 0.0, "theory": 0.0, "random_guess": len(valid) / n_states,
     }
-    if valid and (rules or prefs):
+    if valid and (rules or prefs or prefs_b):
         best_k = optimal_rounds(len(valid), n_states)
         k = best_k if rounds is None else int(rounds)
         with QISKIT_LOCK:
-            counts = run(build(n, rules, prefs, k), shots=shots, seed=seed)
+            counts = run(build(n, rules, prefs, k, prefs_b=prefs_b), shots=shots, seed=seed)
         result.update(counts=counts, rounds=k, best_rounds=best_k,
                       success_rate=success_rate(counts, valid),
                       theory=success_probability(k, len(valid), n_states))
-    result["suggestions"] = suggest(n, rules, prefs, valid, result["rounds"],
+    result["suggestions"] = suggest(n, rules, list(prefs) + list(prefs_b), valid, result["rounds"],
                                     result["best_rounds"], names)
     return result
 

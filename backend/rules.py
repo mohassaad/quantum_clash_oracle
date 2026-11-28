@@ -125,14 +125,16 @@ def classical_valid_plans(
     must_differ=MUST_DIFFER,
     prefer_0=PREFER_SLOT_0,
     n_decision=N_DECISION,
+    prefer_1=(),
 ):
-    """Brute-force classical solver returning valid plan bitstrings and checks evaluated."""
+    """Brute-force classical solver returning valid plan bitstrings and checks evaluated.
+    prefer_1 (optional, empty by default): courses that must pick option 1."""
     valid = []
     checks_evaluated = 0
     for i in range(2**n_decision):
         plan = "".join(str((i >> q) & 1) for q in range(n_decision))
         checks_evaluated += 1
         if all(plan[a] != plan[b] for a, b in must_differ):
-            if all(plan[q] == "0" for q in prefer_0):
+            if all(plan[q] == "0" for q in prefer_0) and all(plan[q] == "1" for q in prefer_1):
                 valid.append(plan)
     return valid, checks_evaluated

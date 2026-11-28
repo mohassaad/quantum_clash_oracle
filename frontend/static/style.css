@@ -313,3 +313,7 @@ table.data{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-num
   transition:opacity 200ms var(--ease),transform 200ms var(--ease)}
 .toast.show{opacity:1;transform:translate3d(-50%,0,0)}
 .toast b{font-family:var(--mono);font-weight:500}
+.prefwrap{flex:1}
+.seg.pref{display:grid;grid-template-columns:repeat(3,1fr);width:100%}
+.seg.pref button{padding:4px 6px;min-height:30px;font-size:12.5px;white-space:nowrap}
+.course-foot{align-items:flex-end}

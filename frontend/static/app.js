@@ -202,13 +202,15 @@ function maybeAutofill(i) {
 const short = (c) => (c.short || "").trim() || (c.name || "").split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 6).toUpperCase() || "?";
 const color = (i) => D.colors[i % D.colors.length];
 const slotName = (o) => `${o[0]} · Slot ${o[1]}`;
+const nPrefs = (r) => r.prefs.length + (r.prefs_b || []).length;
 const slotTime = (s) => D.slots[s - 1].time;
 
 function payload() {
   return {
     courses: S.courses.map((c) => Object.fromEntries(FIELDS.map((f) => [f, c[f] || ""]))),
     options: S.options,
-    prefs: S.courses.map((c, i) => (c.prefer ? i : -1)).filter((i) => i >= 0),
+    prefs: S.courses.map((c, i) => (c.pref === "A" ? i : -1)).filter((i) => i >= 0),
+    prefs_b: S.courses.map((c, i) => (c.pref === "B" ? i : -1)).filter((i) => i >= 0),
     disabled: S.disabled, extra: S.extra,
     rounds: S.autoRounds ? null : S.rounds, shots: S.shots, seed: S.seed, show_fixed: S.showFixed,
   };
@@ -244,7 +246,7 @@ async function runSolve() {
     renderResult();
     toastForResult(R);
     const on = R.rules.filter((r) => r.on).length;
-    setStatus("ok", `Up to date · ${R.courses.length} courses · ${on} rule${on === 1 ? "" : "s"} · ${R.prefs.length} preference${R.prefs.length === 1 ? "" : "s"} · ${R.qubits} qubits · ${((performance.now() - t0) / 1000).toFixed(2)} s`);
+    setStatus("ok", `Up to date · ${R.courses.length} courses · ${on} rule${on === 1 ? "" : "s"} · ${nPrefs(R)} preference${nPrefs(R) === 1 ? "" : "s"} · ${R.qubits} qubits · ${((performance.now() - t0) / 1000).toFixed(2)} s`);
     scheduleCircuit();
     renderRunStep();
   } catch (e) {
@@ -279,7 +281,6 @@ function setStatus(kind, text) {
 
 // ---------------------------------------------------------------- problem panel
 function renderCourses() {
-  const prefLabel = S.options.length ? slotName(S.options[0]) : "slot A";
   $("#courses").innerHTML = S.courses.map((c, i) => `
     <div class="course" style="--c:${color(i)}">
       <div class="course-top">
@@ -294,7 +295,10 @@ function renderCourses() {
       </div>
       <div class="filled" hidden></div>
       <div class="course-foot">
-        <label class="check"><input type="checkbox" data-pref="${i}" ${c.prefer ? "checked" : ""}> Prefers slot A (${esc(prefLabel)})</label>
+        <div class="prefwrap"><span class="mini">Preference</span><div class="seg pref" role="group" aria-label="Preference for ${esc(short(c))}">
+          ${[["", "None"], ["A", "Slot A"], ["B", "Slot B"]].map(([v, label]) => `<button type="button" data-prefset="${i}" data-v="${v}"
+            aria-pressed="${(c.pref || "") === v}" title="${v ? "Prefers " + esc(slotName(S.options[v === "A" ? 0 : 1])) : "No preference: either slot is fine"}">${label}</button>`).join("")}
+        </div></div>
         <button type="button" class="remove" data-del="${i}" ${S.courses.length <= D.limits.min_courses ? "disabled" : ""}>Remove</button>
       </div>
     </div>`).join("");
@@ -336,7 +340,7 @@ function renderOracle() {
     return `<button type="button" class="rule oracle-q ${r.on ? "on" : "off"}" data-rule="${key(r.pair)}" data-src="${r.source}" aria-pressed="${r.on}">
       <span class="q">${qn}</span><span><b>${esc(names[a] ?? "?")} ≠ ${esc(names[b] ?? "?")}</b> <small>${esc(r.reasons.join(", "))}${r.source === "custom" ? " · click to delete" : ""}</small></span></button>`;
   }).join("");
-  const prefs = R.courses.map((c, i) => (c.prefer ? `<b>${esc(names[i] ?? c.short)}</b> prefers slot A` : "")).filter(Boolean);
+  const prefs = R.courses.map((c, i) => (c.prefer_slot ? `<b>${esc(names[i] ?? c.short)}</b> prefers slot ${c.prefer_slot}` : "")).filter(Boolean);
   $("#oracle").innerHTML = (rows ? `<div class="rules">${rows}</div>` : `<p class="empty">No rules yet: the oracle has no checker qubits.</p>`)
     + `<p class="oracle-prefs">${prefs.length ? "Preferences (extra controls on the phase flip): " + prefs.join(", ") + "." : "No preferences: stage 1 (hard rules only)."}</p>`;
 }
@@ -381,7 +385,7 @@ function summary(r) {
     "Grover's answer": r.answer || "none",
     "Valid plans": `${r.valid.length} of ${r.n_states}` + (r.valid.length && r.valid.length <= 4 ? ` (${r.valid.join(", ")})` : ""),
     "Active rules": r.rules.filter((x) => x.on).length,
-    "Preferences": r.prefs.length,
+    "Preferences": nPrefs(r),
     "Qubits": r.qubits,
     "Rounds": r.rounds,
     "Success rate": r.counts && Object.keys(r.counts).length ? pct(r.success_rate) : "—",
@@ -496,7 +500,7 @@ function renderTimetable() {
   list += shown.length ? "</div>" : `<p class="hint">Nothing scheduled for this view.</p></div>`;
   $("#timetable").innerHTML = grid + list;
 
-  $("#legend").innerHTML = R.courses.map((c, i) => `<span><i class="sw" style="--c:${color(i)}"></i>${esc(c.short)}${c.prefer ? " (prefers A)" : ""}</span>`).join("")
+  $("#legend").innerHTML = R.courses.map((c, i) => `<span><i class="sw" style="--c:${color(i)}"></i>${esc(c.short)}${c.prefer_slot ? ` (prefers ${c.prefer_slot})` : ""}</span>`).join("")
     + (R.fixed.length ? `<span><i class="sw" style="--c:var(--fixed)"></i>Other classes (sample)</span>` : "")
     + `<span><i class="sw" style="--c:var(--bad)"></i>Clash</span><span><i class="sw" style="--c:var(--line2)"></i>Candidate slots</span>`;
 }
@@ -572,7 +576,7 @@ function scheduleCircuit() {
 async function loadCircuit() {
   const id = ++circId;
   const box = $("#circuit");
-  if (!R || (!R.rules.some((r) => r.on) && !R.prefs.length)) {
+  if (!R || (!R.rules.some((r) => r.on) && !nPrefs(R))) {
     box.innerHTML = `<span class="hint">No rules or preferences, so there is no oracle to draw.</span>`;
     $("#circHint").textContent = "";
     return;
@@ -879,15 +883,15 @@ function wire() {
     if (t.dataset.f === "name") maybeAutofill(i);
     remember(i);
   });
-  $("#courses").addEventListener("change", (ev) => {
-    const t = ev.target;
-    if (t.dataset.pref !== undefined) {
-      const c = S.courses[+t.dataset.pref];
-      c.prefer = t.checked;
-      solve(`${short(c)} ${c.prefer ? "now prefers" : "no longer prefers"} slot A`);
-    }
-  });
   $("#courses").addEventListener("click", (ev) => {
+    const ps = ev.target.closest("[data-prefset]");
+    if (ps) {
+      const c = S.courses[+ps.dataset.prefset];
+      c.pref = ps.dataset.v;
+      ps.parentElement.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b === ps));
+      solve(c.pref ? `${short(c)} now prefers slot ${c.pref}` : `${short(c)} has no preference`);
+      return;
+    }
     const b = ev.target.closest("[data-del]");
     if (b) removeCourse(+b.dataset.del);
     const u = ev.target.closest("[data-undo]");
@@ -908,7 +912,7 @@ function wire() {
   $("#addCourse").addEventListener("click", () => {
     if (S.courses.length >= D.limits.max_courses) return;
     const n = S.courses.length + 1;
-    S.courses.push({ name: `Course ${n}`, short: `C${n}`, lecturer: "", group: "", room: "", prefer: false });
+    S.courses.push({ name: `Course ${n}`, short: "", lecturer: "", group: "", room: "", pref: "" });
     renderCourses();
     solve("Added a course");
     const inputs = document.querySelectorAll("#courses .name");
@@ -981,12 +985,12 @@ function wire() {
 }
 
 function blankCourses(n) {
-  return Array.from({ length: n }, (_, i) => ({ name: `Course ${i + 1}`, short: "", lecturer: "", group: "", room: "", prefer: false }));
+  return Array.from({ length: n }, (_, i) => ({ name: `Course ${i + 1}`, short: "", lecturer: "", group: "", room: "", pref: "" }));
 }
 
 function loadDefaults(mode = "example") {
   S.mode = mode;
-  S.courses = mode === "custom" ? blankCourses(3) : D.courses.map((c) => ({ ...c }));
+  S.courses = mode === "custom" ? blankCourses(3) : D.courses.map((c) => ({ ...c, pref: c.prefer_slot || "" }));
   S.options = D.options.map((o) => [...o]);
   S.disabled = []; S.extra = []; S.autoRounds = true; S.rounds = 2; S.shots = 1024; S.seed = 7; S.showFixed = false; S.view = "all"; S.shown = null;
   $("#modeExample").setAttribute("aria-pressed", mode !== "custom");
