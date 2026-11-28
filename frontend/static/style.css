@@ -487,3 +487,10 @@ html.vt-theme::view-transition-new(shot-noise),html.vt-theme::view-transition-ol
 .drawer .seg.pref{width:100%}
 .drawer .remove{justify-self:start}
 @media (prefers-reduced-motion:reduce){.drawer,.drawer.open,.drawer-scrim{transition:none}}
+
+/* click to place: select a chip, then click a cell */
+.chip-name{background:none;border:0;height:32px;border-radius:0;color:var(--ink);cursor:pointer}
+.chip-name[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.pickhint{margin:0}
+.ttview.picking td[data-cell]{cursor:copy}
+.ttview.picking td[data-cell]:hover,.ttview.picking td[data-cell]:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
