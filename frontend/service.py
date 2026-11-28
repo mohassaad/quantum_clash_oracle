@@ -217,12 +217,14 @@ def _solve(p):
         plans[plan] = [[i, j, why] for i, j, why in tt.find_clashes(entries)]
 
     curve = curve_for(p, res) if p["curve"] else None
-    spec = circuit_spec(p, pairs)
     circuit = None
-    if spec:
-        key = drawing.spec_key(spec)
-        drawing.ensure(key, spec)            # start drawing in the background right away
-        circuit = {"key": key, "rounds": spec["rounds"]}
+    specs = {t: circuit_spec(p, pairs, t) for t in THEMES}
+    if specs["dark"]:
+        circuit = {"rounds": specs["dark"]["rounds"], "keys": {}}
+        for t, spec in specs.items():
+            key = drawing.spec_key(spec)
+            drawing.register(key, spec)      # either theme can be fetched by key; drawn on request
+            circuit["keys"][t] = key
 
     return {
         "stage": 2 if prefs or prefs_b else 1,
@@ -280,13 +282,24 @@ def curve_for(p, res=None):
     return CURVE_CACHE.get_or_compute(key, compute)
 
 
-def circuit_spec(p, pairs=None):
-    """What the full-circuit drawing depends on (shots and seed do not matter)."""
+# Qiskit drawing style per page theme: the original coloured gates in dark, Qiskit's light style on paper
+THEMES = {"dark": {"style": "iqp-dark", "bg": None}, "light": {"style": "iqp", "bg": "#ffffff"}}
+
+
+def circuit_spec(p, pairs=None, theme="dark"):
+    """What the full-circuit drawing depends on (shots and seed do not matter; the theme does)."""
     pairs = _on_pairs(active_rules(p)) if pairs is None else pairs
     if not pairs and not p["prefs"] and not p["prefs_b"]:
         return None
+    look = THEMES.get(theme, THEMES["dark"])
     return {"n": len(p["courses"]), "pairs": [list(x) for x in pairs], "prefs": list(p["prefs"]),
-            "prefs_b": list(p["prefs_b"]), "rounds": circuit_rounds(p), "style": "iqp-dark"}
+            "prefs_b": list(p["prefs_b"]), "rounds": circuit_rounds(p), "style": look["style"], "bg": look["bg"]}
+
+
+def start_drawing(result, theme):
+    """Begin drawing the circuit of a solve result for the page's theme (background)."""
+    if result.get("circuit") and theme in THEMES:
+        drawing.ensure_key(result["circuit"]["keys"][theme])
 
 
 def circuit_rounds(p):
@@ -301,7 +314,7 @@ def circuit_rounds(p):
     return optimal_rounds(len(valid), 2 ** n) if valid else 1
 
 
-def circuit_png(p):
+def circuit_png(p, theme="dark"):
     """The full Grover circuit (H, rounds x (oracle + diffuser), measure), drawn by Qiskit, as PNG bytes."""
     n = len(p["courses"])
     pairs = _on_pairs(active_rules(p))
@@ -309,7 +322,7 @@ def circuit_png(p):
         api.check_size(n, pairs, p["prefs"], p["prefs_b"])
     except ValueError as e:
         raise ProblemError(str(e))
-    spec = circuit_spec(p, pairs)
+    spec = circuit_spec(p, pairs, theme)
     if spec is None:
         raise ProblemError("no rules and no preferences: there is no oracle to draw")
     return drawing.png_now(drawing.spec_key(spec), spec)
@@ -408,8 +421,8 @@ def warm_up():
     """Solve the default problem and draw its circuit and curve, so the first visit is instant."""
     p = parse_problem(default_payload())
     r = solve_problem(p)
-    if r["circuit"]:
-        drawing.ensure(r["circuit"]["key"], circuit_spec(p))
+    for t in THEMES:
+        start_drawing(r, t)
     curve_for(p)
     return r
 

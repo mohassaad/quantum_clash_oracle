@@ -75,13 +75,16 @@ def api_defaults():
 
 @app.post("/api/solve")
 def api_solve():
-    return jsonify(service.solve_problem(_payload()))
+    result = service.solve_problem(_payload())
+    service.start_drawing(result, (request.get_json(silent=True) or {}).get("theme"))
+    return jsonify(result)
 
 
 @app.post("/api/circuit")
 def api_circuit():
     p = _payload()
-    return Response(service.circuit_png(p), mimetype="image/png",
+    theme = (request.get_json(silent=True) or {}).get("theme", "dark")
+    return Response(service.circuit_png(p, theme), mimetype="image/png",
                     headers={"X-Rounds": str(service.circuit_rounds(p))})
 
 

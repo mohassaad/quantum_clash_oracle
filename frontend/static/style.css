@@ -3,6 +3,9 @@
    valid plans and the selected tab. Layout by whitespace and 1px hairlines.
    Boxes only on real controls (inputs, buttons) and timetable cells.
    Type: Newsreader (headings), IBM Plex Sans (interface), IBM Plex Mono (numbers). */
+/* ---------------------------------------------------------------- themes
+   Light (default) is warm paper; dark is the original palette from main.
+   html[data-theme] is set by a tiny script in <head> before this file loads (no flash). */
 :root{color-scheme:light;
   --bg:#f6f4ee;--paper:#fbfaf6;--ink:#1b1c1e;--ink2:#3a3c40;--mute:#6f6c66;--faint:#9a968e;
   --line:#e2ded4;--line2:#cbc6ba;--field:#fffefb;
@@ -12,13 +15,49 @@
   --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   --ease:cubic-bezier(.2,.7,.2,1);
-  /* the five elements kept from the original design (exact colours from main) */
+  /* course colours: muted inks in the same hue order as the original palette */
+  --k0:#2f7f99;--k1:#c0583a;--k2:#4b8a3c;--k3:#b58a1b;--k4:#7a52b3;--k5:#b8457f;
+  /* the five elements kept from the original design: light versions of the same colours */
+  --title-hi:#0891b2;--title-glow:0 0 16px rgba(8,145,178,.28);
+  --logo-glow:drop-shadow(0 0 6px rgba(8,145,178,.30));
+  --logo-line:#0891b2;--logo-core:#e6f6fa;--logo-dot:#0b4f63;
+  --d0:#0aa2c2;--d1:#e8622c;--d2:#12a865;--d3:#d49b00;--d4:#8b5cf6;--d5:#e0359c;
+  --digit-glow:0 0 14px color-mix(in srgb,var(--c) 32%,transparent),0 0 2px color-mix(in srgb,var(--c) 30%,transparent);
+  --g-theory:#8b5cf6;--g-random:#c48a00;--g-mark:#0891b2;--g-dot:#0aa2c2;--g-dot-glow:rgba(10,162,194,.55);
+  --circ-bg:#ffffff;
+  /* liquid glass */
+  --glass-top:rgba(255,255,255,.52);--glass-mid:rgba(255,255,255,.22);--glass-bot:rgba(255,255,255,.30);
+  --glass-rim:rgba(255,255,255,.9);--glass-shadow:rgba(40,30,10,.28);--lens-tint:rgba(255,255,255,.02);
+  --lens-hi:rgba(255,255,255,.30);--lens-rim:rgba(255,255,255,.75)}
+html[data-theme=dark]{color-scheme:dark;
+  --bg:#060914;--paper:#0b1122;--ink:#e7ecff;--ink2:#c3cbe3;--mute:#8d98bb;--faint:#56628a;
+  --line:#1d2846;--line2:#2b3a63;--field:#0a1022;
+  --accent:#3cf5a6;--accent-soft:rgba(60,245,166,.12);
+  --bad:#ff5c7a;--bad-soft:rgba(255,92,122,.10);--warn:#ffd166;--fixed:#5d6a8c;
+  --k0:#3ee6ff;--k1:#ff8a5c;--k2:#3cf5a6;--k3:#ffd166;--k4:#b98bff;--k5:#ff5fd2;
+  /* the five elements: exact original values */
   --title-hi:#3ee6ff;--title-glow:0 0 18px rgba(62,230,255,.55);
   --logo-glow:drop-shadow(0 0 10px rgba(62,230,255,.35));
-  --d0:#3ee6ff;--d1:#ff8a5c;--d2:#3cf5a6;--d3:#ffd166;--d4:#b98bff;--d5:#ff5fd2;       /* answer digits, one per course */
+  --logo-line:#3ee6ff;--logo-core:#0e1833;--logo-dot:#ffffff;
+  --d0:#3ee6ff;--d1:#ff8a5c;--d2:#3cf5a6;--d3:#ffd166;--d4:#b98bff;--d5:#ff5fd2;
   --digit-glow:0 0 18px color-mix(in srgb,var(--c) 70%,transparent),0 0 4px color-mix(in srgb,var(--c) 60%,transparent);
-  --g-theory:#b98bff;--g-random:#ffd166;--g-mark:#3ee6ff;--g-dot:#3ee6ff;--g-dot-glow:#3ee6ff;   /* the round-by-round graph */
-  --circ-bg:#262626}
+  --g-theory:#b98bff;--g-random:#ffd166;--g-mark:#3ee6ff;--g-dot:#3ee6ff;--g-dot-glow:#3ee6ff;
+  --circ-bg:#262626;
+  --glass-top:rgba(40,52,88,.55);--glass-mid:rgba(16,24,46,.35);--glass-bot:rgba(24,34,62,.45);
+  --glass-rim:rgba(255,255,255,.22);--glass-shadow:rgba(0,0,0,.55);--lens-tint:rgba(255,255,255,.03);
+  --lens-hi:rgba(255,255,255,.16);--lens-rim:rgba(255,255,255,.35)}
+/* the original dark background: a soft cyan light at the top and a faint circuit grid */
+html[data-theme=dark] body{background:radial-gradient(1000px 520px at 50% -12%,rgba(62,230,255,.10),transparent 65%),var(--bg);background-attachment:fixed}
+html[data-theme=dark] body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:linear-gradient(rgba(62,230,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(62,230,255,.045) 1px,transparent 1px);
+  background-size:44px 44px;mask-image:linear-gradient(to bottom,#000 0,rgba(0,0,0,.35) 60%,transparent)}
+header,main,footer{position:relative;z-index:1}
+/* the inlined logo follows the theme (the favicon keeps the original colours) */
+.logo g[stroke="#3ee6ff"],.logo rect[stroke="#3ee6ff"]{stroke:var(--logo-line)}
+.logo g[stroke-opacity]{stroke:var(--logo-line)}
+.logo rect[fill="#0e1833"]{fill:var(--logo-core)}
+.logo rect[fill="#3ee6ff"]{fill:var(--logo-line)}
+.logo g[fill="#ffffff"]{fill:var(--logo-dot)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;background:var(--bg)}
@@ -126,7 +165,7 @@ button{font:inherit;cursor:pointer;color:var(--ink)}
 .btn{background:var(--field);border:1px solid var(--line2);border-radius:4px;padding:6px 14px;min-height:34px;font-weight:500}
 .btn:hover{border-color:var(--ink)}
 .btn.primary{background:var(--ink);border-color:var(--ink);color:var(--paper)}
-.btn.primary:hover{background:#000}
+.btn.primary:hover{background:var(--ink2);border-color:var(--ink2)}
 .add{background:none;border:0;padding:6px 0;color:var(--ink);font-weight:500;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:4px}
 .add:hover{text-decoration-color:var(--ink)}
 .add:disabled{color:var(--faint);cursor:not-allowed;text-decoration:none}
@@ -281,10 +320,10 @@ table.data{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-num
   position:fixed;z-index:50;left:0;right:0;margin:0 auto;bottom:calc(40px + env(safe-area-inset-bottom));
   width:calc(3 * var(--tab-w) + 2 * var(--pad));height:var(--bar-h);touch-action:none;user-select:none;-webkit-user-select:none}
 .tb-glass{position:absolute;inset:0;border-radius:999px;
-  background:linear-gradient(180deg,rgba(255,255,255,.52),rgba(255,255,255,.22) 55%,rgba(255,255,255,.30));
+  background:linear-gradient(180deg,var(--glass-top),var(--glass-mid) 55%,var(--glass-bot));
   -webkit-backdrop-filter:blur(10px) saturate(190%);backdrop-filter:blur(10px) saturate(190%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(0,0,0,.06),inset 0 0 0 .5px rgba(255,255,255,.5),
-    0 0 0 .5px rgba(40,30,10,.16),0 10px 30px -6px rgba(40,30,10,.28),0 2px 6px rgba(40,30,10,.08)}
+  box-shadow:inset 0 1px 0 var(--glass-rim),inset 0 -1px 0 rgba(0,0,0,.06),inset 0 0 0 .5px var(--glass-rim),
+    0 0 0 .5px rgba(40,30,10,.16),0 10px 30px -6px var(--glass-shadow),0 2px 6px rgba(40,30,10,.08)}
 .tb-tabs{position:absolute;inset:0;display:flex;padding:0 var(--pad)}
 .tb-tab{flex:0 0 var(--tab-w);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
   background:none;border:0;padding:0;color:var(--ink2);font:500 11px/1 var(--sans);letter-spacing:.01em;border-radius:999px;
@@ -299,12 +338,12 @@ table.data{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-num
 .tb-lens-pos.spring{transition:transform 340ms cubic-bezier(.3,1.42,.52,1)}
 .tb-lens{position:absolute;inset:0;border-radius:999px;will-change:transform;transition:transform 180ms cubic-bezier(.2,.8,.2,1);
   background:
-    radial-gradient(120% 70% at 50% -10%,rgba(255,255,255,.30),rgba(255,255,255,0) 50%),
+    radial-gradient(120% 70% at 50% -10%,var(--lens-hi),rgba(255,255,255,0) 50%),
     radial-gradient(90% 60% at 50% 115%,rgba(255,255,255,.22),rgba(255,255,255,0) 55%),
-    rgba(255,255,255,.02);
+    var(--lens-tint);
   -webkit-backdrop-filter:blur(1px) saturate(160%) brightness(1.03);backdrop-filter:blur(1px) saturate(160%) brightness(1.03);
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.75),inset 0 1.5px 1px rgba(255,255,255,.95),inset 0 -2px 5px rgba(60,40,10,.10),
-    0 0 0 .5px rgba(40,30,10,.22),0 8px 22px -6px rgba(40,30,10,.35)}
+  box-shadow:inset 0 0 0 1px var(--lens-rim),inset 0 1.5px 1px var(--lens-rim),inset 0 -2px 5px rgba(60,40,10,.10),
+    0 0 0 .5px rgba(40,30,10,.22),0 8px 22px -6px var(--glass-shadow)}
 /* Chromium: real refraction through the SVG displacement map */
 .lg-svg .tb-lens{-webkit-backdrop-filter:url(#lens-refract) saturate(160%) brightness(1.03);backdrop-filter:url(#lens-refract) saturate(160%) brightness(1.03)}
 /* faint rainbow edge (dispersion) */
@@ -373,3 +412,16 @@ table.data{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-num
 .fig{transition:opacity 150ms var(--ease)}
 .fig.redrawing{opacity:.4}
 @media (prefers-reduced-motion:reduce){.sk{animation:none;opacity:.6}}
+
+/* theme switch in the header (a qubit: light = |0>, dark = |1>) */
+.head{position:relative}
+.qswitch{position:absolute;top:clamp(14px,2vw,22px);right:max(4vw,16px);background:none;border:0;padding:4px;border-radius:999px;touch-action:none;-webkit-tap-highlight-color:transparent}
+.qs-track{display:block;position:relative;width:64px;height:32px;border-radius:999px;background:var(--line);box-shadow:inset 0 0 0 1px var(--line2)}
+.qs-thumb{position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;
+  background:var(--paper);box-shadow:0 1px 3px rgba(0,0,0,.25),inset 0 0 0 1px var(--line2);will-change:transform;
+  transition:transform 200ms var(--ease)}
+.qs-ket{font:500 10.5px/1 var(--mono);color:var(--ink);letter-spacing:-.02em}
+.qswitch[aria-checked=true] .qs-thumb{transform:translate3d(32px,0,0)}
+.qswitch:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.headgrid{padding-top:22px}
+@media (prefers-reduced-motion:reduce){.qs-thumb{transition:none}}

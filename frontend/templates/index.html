@@ -4,12 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Timetable Clash Oracle</title>
+<script>
+/* set the theme before anything is drawn: the remembered choice, else the system setting (no flash) */
+(function () {
+  var t = null;
+  try { t = localStorage.getItem("tco.theme"); } catch (e) {}
+  if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", t);
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- fonts load without blocking the first paint (system fonts until they arrive) -->
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="icon" type="image/svg+xml" href="{{ url_for('logo') }}">
-<meta name="theme-color" content="#f6f4ee">
+<meta name="theme-color" content="#f6f4ee" id="themeColor">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
@@ -26,6 +35,10 @@
       </div>
       <p class="lede">Describe the courses that compete for two time slots. A Grover search on a quantum simulator finds the timetable where nothing clashes.</p>
     </div>
+    <button type="button" class="qswitch" id="themeToggle" role="switch" aria-checked="false" aria-label="Dark theme"
+      title="Theme: light |0⟩ or dark |1⟩. Click, press Space, or drag the qubit.">
+      <span class="qs-track" aria-hidden="true"><span class="qs-thumb"><span class="qs-ket">|0⟩</span></span></span>
+    </button>
     <div class="answer" id="answer" aria-live="polite">
       <div class="answer-label">Grover's answer</div>
       <div class="bits" id="bits">····</div>
