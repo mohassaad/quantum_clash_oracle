@@ -1175,7 +1175,7 @@ function renderSideStatus() {
     : HWA.available ? ["Simulator · IBM quantum available", "ok"] : ["Simulator · IBM not connected", "off"];
   $("#sideStatusText").textContent = text;
   $("#sideStatus").className = `tb-status ${kind}`;
-  $("#sideStatus").title = HWA && !HWA.available ? HWA.message || "" : "";
+  $("#sideStatus").title = text;                     // the rail shows only the dot, so the text is a tooltip
 }
 
 function renderIbm() {
@@ -1430,6 +1430,27 @@ function initTheme() {
   sw.addEventListener("pointercancel", end);
   // follow the system setting until the user picks a theme
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => { if (!storedTheme()) applyTheme(e.matches ? "dark" : "light", false); });
+}
+
+// ---------------------------------------------------------------- desktop sidebar: expanded or icon rail
+const SIDE_KEY = "tco.sidebar";
+function storedSide() { try { const v = localStorage.getItem(SIDE_KEY); return v === "full" || v === "rail" ? v : null; } catch (e) { return null; } }
+function setSide(mode, remember) {
+  document.documentElement.setAttribute("data-side", mode);
+  if (remember) { try { localStorage.setItem(SIDE_KEY, mode); } catch (e) { /* not remembered */ } }
+  const b = $("#sideCollapse"), full = mode === "full";
+  b.setAttribute("aria-expanded", full);
+  b.setAttribute("aria-label", full ? "Collapse the sidebar" : "Expand the sidebar");
+  b.title = b.getAttribute("aria-label");
+}
+function initSide() {
+  setSide(document.documentElement.getAttribute("data-side") === "rail" ? "rail" : "full", false);
+  $("#sideCollapse").addEventListener("click", () => {
+    setSide(document.documentElement.getAttribute("data-side") === "rail" ? "full" : "rail", true);
+    $("#sideCollapse").focus();
+  });
+  // until the user chooses, follow the window: expanded from 1366 px
+  addEventListener("resize", () => { if (!storedSide()) setSide(innerWidth >= 1366 ? "full" : "rail", false); });
 }
 
 // ---------------------------------------------------------------- tab bar (liquid glass)
@@ -1779,6 +1800,7 @@ async function start() {
   loadMem();
   wire();
   initTheme();
+  initSide();
   wireViewer();
   // the timetable tab is sized to the window minus the header (no page scroll on desktop)
   const setHead = () => document.documentElement.style.setProperty("--head-h", `${$("header").offsetHeight}px`);
