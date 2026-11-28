@@ -26,33 +26,53 @@ python -m pytest backend/tests frontend/tests -v
 
 ## Using the page
 
-**The problem (left)**
-1. **Courses to place:** one card per course (name, short name, doctor, student group, room).
-   Tick *Prefers slot A* for a soft preference (stage 2). 2–6 courses.
-   - **Live suggestions while typing:** a dropdown that updates on every keystroke. It matches anywhere
-     in a name or by initials (`os` → Operating Systems), highlights the match, and works with ↑ ↓ Enter Esc.
-     It offers what's already in the project, what you typed in the other cards, and anything typed
-     before (remembered in your browser only, marked *yours*; *Forget what I typed* clears it).
-     For a doctor, group or room it warns when picking it would make two courses clash.
-   - **Autofill:** choose or type a known course name and its doctor, group and room are filled in, with an *Undo* link.
-2. **The two slots to choose from:** what bit 0 (slot A) and bit 1 (slot B) mean.
-3. **Clash rules:** found automatically: two courses clash if they share a lecturer, group or
-   room. Click a rule to switch it off or on, or add your own with the two dropdowns.
-4. **Grover settings:** best number of rounds or your own, number of shots, *Run again* for new samples.
+The page has three tabs in a floating bar at the bottom. Click a tab, use the arrow keys, or
+press and hold the glass lens and drag it to another tab.
 
-**The result (right)** updates about a quarter of a second after every edit:
-- the status line says when the result is up to date;
-- **What changed** lists exactly which numbers moved after your last edit, or says the result
-  is the same and why (for example, switching off a rule that the preferences already make redundant);
-- the four numbers: success rate vs theory, valid plans, oracle calls vs brute-force checks, qubits;
-- notes and suggestions (impossible rule loops, conflicting preferences, too many rounds, …);
-- the **timetable**: Grover's answer placed in the week, clashes outlined in red; *Compare* shows
-  other plans, *Whose week* filters by student group, lecturer or room;
-- **What Grover measured:** shots per plan, valid plans in green.
+**Timetable**
+- **Courses** (top): one entry per course: name, short name, doctor, student group, room, and a
+  preference: *None*, *Slot A* or *Slot B*. 2–6 courses. *Our example* is the project's four
+  bottleneck courses; *Custom timetable* starts from blank courses.
+  - Drag a course by its handle (⋮⋮) to reorder, or drop it on a timetable cell: you are asked
+    whether that cell becomes Slot A or Slot B (the two slots are shared by every course).
+    The handle also reorders with the arrow keys.
+  - Live suggestions while typing (by initials too), and autofill of known courses with *Undo*.
+- **01 The two slots**, **02 Clash rules** (found from shared doctors, groups and rooms; click to
+  switch off, or add your own), **03 Grover settings** (rounds, shots, *Run again*).
+- **04 Run**: the simulator re-runs about a quarter of a second after every edit. *Run on a real
+  quantum computer* (off by default) sends the problem to IBM; see below.
+- **The result**: status line, what changed, the numbers, notes, and the timetable. The plan
+  switcher (‹ › and a dropdown) flips through every plan, valid ones first, with its clashes.
+  The grey sample classes are hidden by default (tick the box to show them, example only).
 
-Below that: the interference curve and the circuit for your problem, then the saved
-results in `results/` (real IBM run, noise sweep, circuit sizes). Those are for the project's
-own problem and never contact IBM.
+**Circuit**: what the oracle checks (one checker qubit per rule, plus the preferences) and the
+full Grover circuit, redrawn after every change to a course, rule or preference.
+
+**Analysis**: what Grover measured (shots per plan), how Grover found it (probability after each
+round, exact simulation against theory), and the real quantum computer: your live job, if any,
+and the saved results in `results/`.
+
+After every run a short note appears under the tab bar, for example *Solved: 0110 · 96% on the simulator*.
+
+### Real quantum computer (optional)
+
+Set `IBM_QUANTUM_TOKEN` and `IBM_QUANTUM_CRN` in the environment of the server and install
+`qiskit-ibm-runtime`, then restart the app. Without them the page explains what is missing.
+The credentials are read only by `backend/hardware.py`'s `read_credentials()` and are never sent
+to the browser, printed or saved. To save the free 10-minute budget a run is limited to
+**5 qubits** (courses + active rules) and **1000 shots**. The job is submitted in the background
+and the page polls it: connecting → queued → running → done.
+
+### Speed
+
+- Edits show at once: rules, valid plans and the classical timetable are computed in the browser;
+  Grover's numbers fill in when they arrive (a faint skeleton until then).
+- Solves are debounced (250 ms), stale requests are cancelled, and results are cached by a hash of
+  the problem, in the browser and on the server, so going back to an earlier state is instant.
+- The example is solved when the server starts and embedded in the page.
+- Circuit drawings (Qiskit + matplotlib, about a second) run in a separate worker process, are
+  cached per circuit, and the previous drawing stays (dimmed) until the new one is ready.
+- The Circuit and Analysis tabs render when first opened and are prefetched after the first solve.
 
 ## Files
 
@@ -61,11 +81,13 @@ own problem and never contact IBM.
 | `app.py` | Flask app: serves the page and the JSON API |
 | `service.py` | What the API does, as plain functions: checks input, solves, draws the circuit, reads `results/` |
 | `solver_api.py` | The only link to `backend/`: `solve()`, `build()`, `make_oracle()`, `suggest()` |
+| `drawing.py` | Circuit drawings in a background worker process, cached per circuit |
+| `hardware_jobs.py` | Real IBM runs, asynchronous with polling; reuses `backend/hardware.py` |
 | `timetable.py` | Rule detection, placing courses in the week, clash finding |
 | `sample_week.py` | Default data. The four courses come from `backend/rules.py`; the week, slot times and the grey "other classes" are **sample data** |
-| `templates/index.html`, `static/style.css`, `static/app.js` | The page (dark "quantum console" look: single colours with glow, no colour gradients) |
-| `templates/_logo.svg` | The logo: three electron orbits around a timetable grid. Inlined in the page header and served as `/logo.svg` (also the browser-tab icon) |
-| `tests/` | `test_frontend.py` (logic), `test_app.py` (API) |
+| `templates/index.html`, `static/style.css`, `static/app.js` | The page: light editorial look (Newsreader, IBM Plex), one accent colour; the liquid-glass tab bar is the only glass |
+| `templates/_logo.svg` | The logo: a timetable grid with one chosen cell. Inlined in the page header and served as `/logo.svg` (also the browser-tab icon) |
+| `tests/` | `test_frontend.py` (logic), `test_app.py` (API), `test_frontend_v2.py` (new features), `test_hardware_jobs.py` (real-hardware path with fake IBM objects) |
 
 ## API
 
@@ -73,9 +95,14 @@ own problem and never contact IBM.
 |---|---|
 | `GET /api/defaults` | The example problem, days, slots, limits, and the catalogue of known courses / doctors / groups / rooms for suggestions |
 | `GET /logo.svg` | The logo |
-| `POST /api/solve` | Rules, Grover result, clashes for every plan, interference curve |
-| `POST /api/circuit` | PNG of one Grover round |
+| `POST /api/solve` | Rules, Grover result, clashes for every plan, circuit key (and the curve unless `"curve": false`) |
+| `POST /api/curve` | Probability of a valid plan after each round (the page loads it lazily) |
+| `POST /api/circuit` | PNG of the full Grover circuit (waits for the drawing) |
+| `GET /api/circuit/<key>` | The same PNG by key; HTTP 202 while it is being drawn |
 | `GET /api/results` | Saved `results/` files |
+| `GET /api/hardware` | Whether real hardware is set up (never shows credentials) |
+| `POST /api/hardware/run` | Submit the problem to a real IBM chip; returns at once |
+| `GET /api/hardware/job/<id>` | Poll a hardware job |
 
 Bad input gets HTTP 400 with a readable `error` message, which the page shows.
 
@@ -84,6 +111,8 @@ Bad input gets HTTP 400 with a readable `error` message, which the page shows.
 - With only two slots, an odd loop of clashes (A–B, B–C, C–A) has no solution; the page says so
   and suggests which rule to drop.
 - The grey classes are not part of the oracle. If a candidate slot collides with one, the page warns you.
-- All Qiskit and matplotlib work holds one lock (`solver_api.QISKIT_LOCK`): Qiskit's compiled core
+- Preferring slot B uses the optional `prefer_1` argument of `oracle_rules_and_preference` and
+  `classical_valid_plans` (empty by default, so every older call behaves exactly as before).
+- All Qiskit work in the web process holds one lock (`solver_api.QISKIT_LOCK`): Qiskit's compiled core
   crashed with a segmentation fault when two requests built circuits at the same moment.
 - `python -m frontend.app` uses Flask's built-in server, which is fine for a demo or a class.
