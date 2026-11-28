@@ -306,6 +306,22 @@ function renderRules() {
       aria-pressed="${r.on}" title="${r.source === "custom" ? "Click to delete this rule" : "Click to switch this rule " + (r.on ? "off" : "on")}">
       <b>${label}</b><small>${esc(r.reasons.join(", "))}${r.source === "custom" ? " · click to delete" : r.on ? "" : " · switched off"}</small></button>`;
   }).join("") : `<span class="empty">No two courses share a lecturer, group or room, so nothing clashes yet. Add a rule below.</span>`;
+  renderOracle();
+}
+
+function renderOracle() {
+  if (!R) return;
+  const names = S.courses.map(short), n = R.courses.length;
+  let q = n;
+  const rows = R.rules.map((r) => {
+    const [a, b] = r.pair;
+    const qn = r.on ? `q${q++}` : "off";
+    return `<button type="button" class="rule oracle-q ${r.on ? "on" : "off"}" data-rule="${key(r.pair)}" data-src="${r.source}" aria-pressed="${r.on}">
+      <span class="q">${qn}</span><span><b>${esc(names[a] ?? "?")} ≠ ${esc(names[b] ?? "?")}</b> <small>${esc(r.reasons.join(", "))}${r.source === "custom" ? " · click to delete" : ""}</small></span></button>`;
+  }).join("");
+  const prefs = R.courses.map((c, i) => (c.prefer ? `<b>${esc(names[i] ?? c.short)}</b> prefers slot A` : "")).filter(Boolean);
+  $("#oracle").innerHTML = (rows ? `<div class="rules">${rows}</div>` : `<p class="empty">No rules yet: the oracle has no checker qubits.</p>`)
+    + `<p class="oracle-prefs">${prefs.length ? "Preferences (extra controls on the phase flip): " + prefs.join(", ") + "." : "No preferences: stage 1 (hard rules only)."}</p>`;
 }
 
 function removeCourse(i) {
@@ -691,6 +707,120 @@ async function loadResults() {
   $("#cost").innerHTML = table(data.cost, [["case", "Case"], ["n_valid", "Valid"], ["classical_checks", "Brute-force checks"], ["oracle_calls", "Oracle calls"], ["theory_success", "Theory success"]]);
 }
 
+// ---------------------------------------------------------------- tab bar (liquid glass)
+const isChromium = !!(navigator.userAgentData && navigator.userAgentData.brands
+  && navigator.userAgentData.brands.some((b) => /Chromium|Google Chrome|Microsoft Edge/.test(b.brand)));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const TAB = { idx: 0, x: 0, w: 96, tabs: [], onChange: null };
+
+// Displacement map for the lens: R/G = 128 is "no shift". A gentle linear ramp magnifies
+// what is behind the lens; a steep term near the rounded rim bends it like thick glass.
+function buildLensMap(w, h) {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const ctx = c.getContext("2d"), img = ctx.createImageData(w, h), r = h / 2;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const px = x + 0.5 - w / 2, py = y + 0.5 - h / 2;
+      const sx = Math.sign(px) * Math.max(Math.abs(px) - (w / 2 - r), 0);   // offset beyond the straight middle
+      const d = Math.min(Math.hypot(sx, py) / r, 1);                         // 0 = centre line, 1 = rim
+      const rim = d ** 4, ux = d ? sx / (d * r) : 0, uy = d ? py / (d * r) : 0;
+      const dx = Math.max(-1, Math.min(1, 0.35 * (px / (w / 2)) + 0.65 * rim * ux));
+      const dy = Math.max(-1, Math.min(1, 0.35 * (py / (h / 2)) + 0.65 * rim * uy));
+      const k = 4 * (y * w + x);
+      img.data[k] = 128 + 127 * dx; img.data[k + 1] = 128 + 127 * dy; img.data[k + 2] = 128; img.data[k + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const fe = document.getElementById("lens-map");
+  fe.setAttribute("href", c.toDataURL());
+  fe.setAttribute("width", w); fe.setAttribute("height", h);
+}
+
+function initTabs(onChange) {
+  const bar = $("#tabbar"), pos = $("#lensPos"), list = bar.querySelector("[role=tablist]");
+  TAB.tabs = [...bar.querySelectorAll("[role=tab]")];
+  TAB.onChange = onChange;
+  TAB.w = TAB.tabs[0].getBoundingClientRect().width || 96;
+  try {
+    if (isChromium) { const r = pos.getBoundingClientRect(); buildLensMap(Math.round(r.width), Math.round(r.height)); document.documentElement.classList.add("lg-svg"); }
+  } catch (e) { /* plain blur fallback */ }
+
+  let raf = 0, drag = null;
+  const setX = (x) => { TAB.x = x; pos.style.transform = `translate3d(${x}px,0,0)`; };
+  const markUnder = (i) => TAB.tabs.forEach((t, k) => t.classList.toggle("under", k === i));
+  const moveTo = (i, animate) => {
+    const x = i * TAB.w;
+    pos.classList.toggle("spring", !!animate && !reduceMotion.matches && x !== TAB.x);
+    setX(x);
+  };
+  pos.addEventListener("transitionend", (e) => { if (e.propertyName === "transform") pos.classList.remove("spring"); });
+
+  TAB.select = (i, { focus = false, animate = true } = {}) => {
+    i = Math.max(0, Math.min(TAB.tabs.length - 1, i));
+    const changed = i !== TAB.idx;
+    TAB.idx = i;
+    TAB.tabs.forEach((t, k) => {
+      t.setAttribute("aria-selected", k === i);
+      t.tabIndex = k === i ? 0 : -1;
+      document.getElementById(t.getAttribute("aria-controls")).hidden = k !== i;
+    });
+    markUnder(-1);
+    moveTo(i, animate);
+    if (focus) TAB.tabs[i].focus();
+    if (changed) {
+      const top = $("main").getBoundingClientRect().top + scrollY;
+      if (scrollY > top) scrollTo({ top, behavior: "instant" });
+      TAB.onChange?.(i);
+    }
+  };
+
+  TAB.tabs.forEach((t, k) => t.addEventListener("click", () => TAB.select(k)));
+  list.addEventListener("keydown", (e) => {
+    const n = TAB.tabs.length;
+    const at = TAB.tabs.indexOf(document.activeElement), cur = at >= 0 ? at : TAB.idx;
+    const next = { ArrowRight: cur + 1, ArrowLeft: cur - 1, Home: 0, End: n - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    TAB.select((next + n) % n, { focus: true });
+  });
+
+  // press and hold the lens, drag it, release: it springs to the nearest tab
+  pos.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    drag = { id: e.pointerId, startX: e.clientX, x0: TAB.x, moved: false };
+    pos.setPointerCapture(e.pointerId);
+    pos.classList.remove("spring");
+    pos.classList.add("held");
+    e.preventDefault();
+  });
+  pos.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.startX;
+    if (Math.abs(dx) > 3) drag.moved = true;
+    const max = (TAB.tabs.length - 1) * TAB.w, x = drag.x0 + dx;
+    const target = x < 0 ? x / 3 : x > max ? max + (x - max) / 3 : x;      // rubber band past the ends
+    drag.target = target;                                                   // the next frame reads the latest position
+    if (!raf) raf = requestAnimationFrame(() => {
+      raf = 0;
+      if (!drag) return;
+      setX(drag.target);
+      markUnder(Math.round(Math.max(0, Math.min(max, drag.target)) / TAB.w));
+    });
+  });
+  const release = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    cancelAnimationFrame(raf); raf = 0;
+    pos.classList.remove("held");
+    const i = drag.moved ? Math.round(Math.max(0, Math.min((TAB.tabs.length - 1) * TAB.w, TAB.x)) / TAB.w) : TAB.idx;
+    drag = null;
+    TAB.select(i);
+  };
+  pos.addEventListener("pointerup", release);
+  pos.addEventListener("pointercancel", release);
+  TAB.select(0, { animate: false });
+}
+
 // ---------------------------------------------------------------- events
 function wire() {
   $("#courses").addEventListener("input", (ev) => {
@@ -754,12 +884,12 @@ function wire() {
     const inputs = document.querySelectorAll("#courses .name");
     inputs[inputs.length - 1]?.select();
   });
-  $("#rules").addEventListener("click", (ev) => {
+  const onRuleClick = (ev) => {
     const b = ev.target.closest("[data-rule]");
     if (!b) return;
     const pair = b.dataset.rule.split("-").map(Number), k = b.dataset.rule;
     const rule = R.rules.find((r) => key(r.pair) === k);
-    const label = b.querySelector("b").textContent;
+    const label = b.querySelector("b").textContent.trim();
     if (b.dataset.src === "custom") {
       S.extra = S.extra.filter((p) => key(p) !== k);
       R.rules = R.rules.filter((r) => key(r.pair) !== k);
@@ -770,7 +900,9 @@ function wire() {
       if (rule) rule.on = off;
       renderRules(); solve(`Switched rule ${label} ${off ? "on" : "off"}`);
     }
-  });
+  };
+  $("#rules").addEventListener("click", onRuleClick);
+  $("#oracle").addEventListener("click", onRuleClick);
   $("#addRule").addEventListener("click", () => {
     let a = +$("#ruleA").value, b = +$("#ruleB").value;
     if (a === b) { $("#error").hidden = false; $("#error").textContent = "Pick two different courses for a rule."; return; }
@@ -849,6 +981,7 @@ async function start() {
   }
   loadMem();
   wire();
+  initTabs(() => {});
   loadDefaults();
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) document.querySelector("svg.logo")?.pauseAnimations?.();
   runSolve();

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Timetable Clash Oracle</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,7 +19,7 @@
       <div class="brand">
         {% include "_logo.svg" %}
         <div>
-          <h1>Timetable Clash <span>Oracle</span></h1>
+          <h1>Timetable Clash Oracle</h1>
           <p class="tagline">Quantum timetable search with Grover's algorithm</p>
         </div>
       </div>
@@ -33,130 +33,123 @@
   </div>
 </header>
 
-<main class="band">
-  <div class="wrap main">
-
-    <!-- ===================== PROBLEM ===================== -->
-    <section class="problem" aria-labelledby="problem-h">
-      <div class="panel-head">
-        <h2 id="problem-h">The problem</h2>
+<main>
+<!-- ============================ TAB 1: TIMETABLE ============================ -->
+<section class="band panel" id="panel-timetable" role="tabpanel" aria-labelledby="tab-timetable" tabindex="-1">
+  <div class="wrap">
+    <div class="panel-head">
+      <h2>Courses</h2>
+      <div class="panel-tools">
+        <div class="seg mode" role="group" aria-label="Which timetable">
+          <button type="button" id="modeExample" aria-pressed="true">Our example</button>
+          <button type="button" id="modeCustom" aria-pressed="false">Custom timetable</button>
+        </div>
         <button class="link" id="reset" type="button">Reset</button>
       </div>
-      <div class="seg mode" role="group" aria-label="Which timetable">
-        <button type="button" id="modeExample" aria-pressed="true">Our example</button>
-        <button type="button" id="modeCustom" aria-pressed="false">Custom timetable</button>
-      </div>
-      <p class="hint" id="modeHint">The four bottleneck courses from the project. Edit anything, or start a custom timetable.</p>
+    </div>
+    <p class="hint" id="modeHint">The four bottleneck courses from the project. Edit anything, or start a custom timetable.</p>
+    <div id="courses" class="courses-row"></div>
+    <div class="courses-foot">
+      <button class="add" id="addCourse" type="button">+ Add a course</button>
+      <p class="memory"><span id="memoryText">Start typing a course or doctor to see suggestions.</span><button class="link" id="forget" type="button" hidden>Forget what I typed</button></p>
+    </div>
 
-      <div class="block">
-        <h3><span class="n">01</span>Courses to place</h3>
-        <p class="hint">Each course takes one of the two slots below. Courses that share a lecturer, student group or room can't run at the same time.</p>
-        <div id="courses"></div>
-        <button class="add" id="addCourse" type="button">+ Add a course</button>
-        <p class="memory"><span id="memoryText">Start typing a course or doctor to see suggestions.</span><button class="link" id="forget" type="button" hidden>Forget what I typed</button></p>
-      </div>
-
-      <div class="block">
-        <h3><span class="n">02</span>The two slots to choose from</h3>
-        <div class="slotpick">
-          <label class="field"><span>Slot A (bit 0)</span><select id="opt0"></select></label>
-          <label class="field"><span>Slot B (bit 1)</span><select id="opt1"></select></label>
+    <div class="main">
+      <aside class="problem" aria-label="Slots, rules and settings">
+        <div class="block">
+          <h3><span class="n">01</span>The two slots to choose from</h3>
+          <div class="slotpick">
+            <label class="field"><span>Slot A (bit 0)</span><select id="opt0"></select></label>
+            <label class="field"><span>Slot B (bit 1)</span><select id="opt1"></select></label>
+          </div>
         </div>
-      </div>
 
-      <div class="block">
-        <h3><span class="n">03</span>Clash rules</h3>
-        <p class="hint">Found from the courses above. Two courses in a rule must get different slots. Click a rule to switch it off or on.</p>
-        <div id="rules" class="rules"></div>
-        <div class="addrule">
-          <select id="ruleA" aria-label="First course"></select>
-          <span>≠</span>
-          <select id="ruleB" aria-label="Second course"></select>
-          <button class="btn" id="addRule" type="button">Add rule</button>
+        <div class="block">
+          <h3><span class="n">02</span>Clash rules</h3>
+          <p class="hint">Found from the courses. Two courses in a rule must get different slots. Click a rule to switch it off or on.</p>
+          <div id="rules" class="rules"></div>
+          <div class="addrule">
+            <select id="ruleA" aria-label="First course"></select>
+            <span>≠</span>
+            <select id="ruleB" aria-label="Second course"></select>
+            <button class="btn" id="addRule" type="button">Add rule</button>
+          </div>
         </div>
-      </div>
 
-      <div class="block">
-        <h3><span class="n">04</span>Grover settings</h3>
-        <div class="seg" role="group" aria-label="Rounds">
-          <button type="button" id="roundsAuto" aria-pressed="true">Best rounds</button>
-          <button type="button" id="roundsManual" aria-pressed="false">Choose rounds</button>
+        <div class="block">
+          <h3><span class="n">03</span>Grover settings</h3>
+          <div class="seg" role="group" aria-label="Rounds">
+            <button type="button" id="roundsAuto" aria-pressed="true">Best rounds</button>
+            <button type="button" id="roundsManual" aria-pressed="false">Choose rounds</button>
+          </div>
+          <div class="stepper" id="stepper" hidden>
+            <button type="button" id="rMinus" aria-label="Fewer rounds">−</button>
+            <output id="rVal">2</output>
+            <button type="button" id="rPlus" aria-label="More rounds">+</button>
+            <span class="hint">rounds</span>
+          </div>
+          <div class="settings">
+            <label class="field"><span>Shots</span>
+              <select id="shots"><option>256</option><option>512</option><option selected>1024</option><option>2048</option><option>4096</option></select>
+            </label>
+            <button class="btn" id="resample" type="button">Run again</button>
+          </div>
+          <label class="check"><input type="checkbox" id="showFixed" checked> Show the other classes in the week (sample data)</label>
         </div>
-        <div class="stepper" id="stepper" hidden>
-          <button type="button" id="rMinus" aria-label="Fewer rounds">−</button>
-          <output id="rVal">2</output>
-          <button type="button" id="rPlus" aria-label="More rounds">+</button>
-          <span class="hint">rounds</span>
+
+        <div class="block">
+          <h3><span class="n">04</span>Run</h3>
+          <p class="hint">The simulator re-runs on its own after every edit. Press Run to run now, or to send the problem to a real chip.</p>
+          <label class="check"><input type="checkbox" id="hwToggle"> Run on a real quantum computer (IBM)</label>
+          <p class="hint hwnote" id="hwNote" hidden></p>
+          <div class="runrow">
+            <button class="btn primary" id="runBtn" type="button">Run on the simulator</button>
+            <span class="hint" id="runInfo"></span>
+          </div>
         </div>
-        <div class="settings">
-          <label class="field"><span>Shots</span>
-            <select id="shots"><option>256</option><option>512</option><option selected>1024</option><option>2048</option><option>4096</option></select>
-          </label>
-          <button class="btn" id="resample" type="button">Run again</button>
+      </aside>
+
+      <section class="result" id="result" aria-labelledby="result-h">
+        <h2 id="result-h" class="sr">Result</h2>
+        <div class="status" id="status"><span class="dot"></span><span id="statusText">Solving…</span></div>
+        <div class="changes" id="changes" hidden></div>
+        <div class="error" id="error" hidden></div>
+        <div class="metrics" id="metrics"></div>
+        <div id="tips" class="tips"></div>
+
+        <div class="card tt-card">
+          <div class="tt-top">
+            <h3>Timetable</h3>
+            <label class="field inline"><span>Whose week</span><select id="view"></select></label>
+          </div>
+          <div class="showing" id="showing"></div>
+          <div class="plans" id="plans"></div>
+          <div id="timetable"></div>
+          <div class="legend" id="legend"></div>
         </div>
-        <label class="check"><input type="checkbox" id="showFixed" checked> Show the other classes in the week (sample data)</label>
-      </div>
-
-      <div class="block">
-        <h3><span class="n">05</span>Run</h3>
-        <p class="hint">The simulator re-runs on its own after every edit. Press Run to run now, or to send the problem to a real chip.</p>
-        <label class="check"><input type="checkbox" id="hwToggle"> Run on a real quantum computer (IBM)</label>
-        <p class="hint hwnote" id="hwNote" hidden></p>
-        <div class="runrow">
-          <button class="btn primary" id="runBtn" type="button">Run on the simulator</button>
-          <span class="hint" id="runInfo"></span>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================== RESULT ===================== -->
-    <section class="result" id="result" aria-labelledby="result-h">
-      <h2 id="result-h" class="sr">Result</h2>
-      <div class="status" id="status"><span class="dot"></span><span id="statusText">Solving…</span></div>
-      <div class="changes" id="changes" hidden></div>
-      <div class="error" id="error" hidden></div>
-
-      <div class="metrics" id="metrics"></div>
-      <div id="tips" class="tips"></div>
-
-      <div class="card tt-card">
-        <div class="tt-top">
-          <h3>Timetable</h3>
-          <label class="field inline"><span>Whose week</span><select id="view"></select></label>
-        </div>
-        <div class="showing" id="showing"></div>
-        <div class="plans" id="plans"></div>
-        <div id="timetable"></div>
-        <div class="legend" id="legend"></div>
-      </div>
-
-      <div class="card">
-        <h3>What Grover measured</h3>
-        <p class="hint" id="countsHint"></p>
-        <div id="counts" class="hbars"></div>
-      </div>
-    </section>
+      </section>
+    </div>
   </div>
-</main>
+</section>
 
-<section class="band alt">
+<!-- ============================ TAB 2: CIRCUIT ============================ -->
+<section class="band panel" id="panel-circuit" role="tabpanel" aria-labelledby="tab-circuit" tabindex="-1" hidden>
   <div class="wrap">
-    <h2>How Grover found it</h2>
+    <h2>The oracle</h2>
     <div class="two">
       <div class="card">
-        <h3>Chance of a valid plan after each round</h3>
-        <div class="fig" id="curve"></div>
-        <p class="hint">Dots: exact simulation. Line: theory, sin²((2k+1)θ). Dashed: random guessing. The chance rises, peaks and then falls again. That fall is interference: a classical search never gets worse by trying more.</p>
+        <h3>What the oracle checks</h3>
+        <p class="hint">One checker qubit per active rule. The oracle flips the sign of a plan only when every checker is on and every preference is met. Click a rule to switch it off or on; the circuit below redraws.</p>
+        <div id="oracle"></div>
       </div>
       <div class="card">
         <h3>What each round does</h3>
         <ol class="steps">
           <li><b>Start.</b> Hadamard gates put every plan in play with the same weight.</li>
-          <li><b>Oracle.</b> One checker qubit per rule turns on when the rule is obeyed. If every checker is on (and the preferred courses picked slot A), the plan's sign is flipped. The checkers are then reset.</li>
+          <li><b>Oracle.</b> One checker qubit per rule turns on when the rule is obeyed. If every checker is on (and the preferred courses picked their slot), the plan's sign is flipped. The checkers are then reset.</li>
           <li><b>Diffuser.</b> Every weight is reflected about the average. The flipped plans grow; the rest shrink.</li>
           <li><b>Measure.</b> After the best number of rounds, a valid plan comes out most of the time.</li>
         </ol>
-        <div id="curveTable"></div>
       </div>
     </div>
     <div class="card">
@@ -166,8 +159,28 @@
   </div>
 </section>
 
-<section class="band">
+<!-- ============================ TAB 3: ANALYSIS ============================ -->
+<section class="band panel" id="panel-analysis" role="tabpanel" aria-labelledby="tab-analysis" tabindex="-1" hidden>
   <div class="wrap">
+    <h2>What Grover measured</h2>
+    <div class="card">
+      <p class="hint" id="countsHint"></p>
+      <div id="counts" class="hbars"></div>
+    </div>
+
+    <h2>How Grover found it</h2>
+    <div class="two">
+      <div class="card">
+        <h3>Chance of a valid plan after each round</h3>
+        <div class="fig" id="curve"></div>
+        <p class="hint">Dots: exact simulation. Line: theory, sin²((2k+1)θ). Dashed: random guessing. The chance rises, peaks and then falls again. That fall is interference: a classical search never gets worse by trying more.</p>
+      </div>
+      <div class="card">
+        <h3>Round by round</h3>
+        <div id="curveTable"></div>
+      </div>
+    </div>
+
     <h2>On a real quantum computer</h2>
     <div class="hwlive" id="hwLive" hidden>
       <h3 id="hwLiveTitle">Your run</h3>
@@ -175,7 +188,7 @@
       <div class="metrics small" id="hwLiveMetrics"></div>
       <div id="hwLiveCounts" class="hbars"></div>
     </div>
-    <p class="lede">Saved results from <code>results/</code> for the project's own problem. They don't change with your edits, and nothing on this page contacts IBM.</p>
+    <p class="lede">Saved results from <code>results/</code> for the project's own problem. They don't change with your edits.</p>
     <div class="two">
       <div class="card">
         <h3 id="hwTitle">IBM run</h3>
@@ -195,8 +208,38 @@
     </div>
   </div>
 </section>
+</main>
 
-<footer class="band foot"><div class="wrap">Timetable Clash Oracle · QubitGUC Hackathon, IBM Qiskit Fall Fest 2026. Course names and rooms are illustrative GUC-style examples. Quantum work: <code>backend/</code> (Qiskit, simulator).</div></footer>
+<footer class="band foot"><div class="wrap">Timetable Clash Oracle · QubitGUC Hackathon, IBM Qiskit Fall Fest 2026. Course names and rooms are illustrative GUC-style examples. Quantum work: <code>backend/</code> (Qiskit).</div></footer>
+
+<!-- ===================== Liquid-glass tab bar (the only glass on the page) ===================== -->
+<nav class="tabbar" id="tabbar" aria-label="Sections">
+  <div class="tb-glass" aria-hidden="true"></div>
+  <div class="tb-tabs" role="tablist" aria-label="Sections" aria-orientation="horizontal">
+    <button type="button" role="tab" class="tb-tab" id="tab-timetable" aria-controls="panel-timetable" aria-selected="true" tabindex="0" data-tab="0">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="16" rx="2.5"/><path d="M3.5 9.5h17M9.2 9.5v11M14.8 9.5v11M8 2.8v3.4M16 2.8v3.4"/></svg>
+      <span>Timetable</span>
+    </button>
+    <button type="button" role="tab" class="tb-tab" id="tab-circuit" aria-controls="panel-circuit" aria-selected="false" tabindex="-1" data-tab="1">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 7h4M10.5 7h11M2.5 17h11M17.5 17h4M8.5 7v10"/><circle cx="8.5" cy="7" r="2"/><circle cx="8.5" cy="17" r="1.2" class="fill"/><rect x="13.5" y="14" width="4" height="6" rx="1"/></svg>
+      <span>Circuit</span>
+    </button>
+    <button type="button" role="tab" class="tb-tab" id="tab-analysis" aria-controls="panel-analysis" aria-selected="false" tabindex="-1" data-tab="2">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 20.5h17"/><rect x="5" y="12" width="3.2" height="6.5" rx=".8"/><rect x="10.4" y="6" width="3.2" height="12.5" rx=".8"/><rect x="15.8" y="9.5" width="3.2" height="9" rx=".8"/></svg>
+      <span>Analysis</span>
+    </button>
+  </div>
+  <div class="tb-lens-pos" id="lensPos" aria-hidden="true">
+    <div class="tb-lens" id="lens"></div>
+  </div>
+</nav>
+<svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+  <filter id="lens-refract" x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+    <feImage id="lens-map" x="0" y="0" width="112" height="76" preserveAspectRatio="none" result="map"/>
+    <feDisplacementMap in="SourceGraphic" in2="map" scale="-26" xChannelSelector="R" yChannelSelector="G" result="bent"/>
+    <feGaussianBlur in="bent" stdDeviation="0.4"/>
+  </filter>
+</svg>
 
 <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
