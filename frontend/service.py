@@ -5,6 +5,7 @@ service.py  --  everything the web API does, as plain functions (testable withou
   solve_problem(p)      rules + Grover run + timetable clashes for every plan + curve
   circuit_png(p)        Qiskit's drawing of one Grover round, as PNG bytes
   saved_results(dir)    the files in results/ (real IBM run, noise sweep, ledger, cost)
+  hardware_run(p, n)    submit the problem to a real IBM chip (async, see hardware_jobs.py)
 """
 import csv
 import io
@@ -14,6 +15,7 @@ from pathlib import Path
 from backend.interference import interference_table
 from backend.rules import FALLBACK_5Q, classical_valid_plans
 
+from frontend import hardware_jobs as hj
 from frontend import sample_week as sw
 from frontend import solver_api as api
 from frontend import timetable as tt
@@ -208,6 +210,42 @@ def circuit_png(p):
         fig.savefig(buf, format="png", dpi=110, bbox_inches="tight", facecolor=fig.get_facecolor())
         plt.close(fig)
     return buf.getvalue()
+
+
+# ---------------------------------------------------------------------------
+# Real hardware
+# ---------------------------------------------------------------------------
+def hardware_run(p, shots=hj.MAX_SHOTS):
+    """Submit the problem to a real IBM chip. Never blocks on IBM; poll hardware_jobs.status()."""
+    from backend.grover import optimal_rounds
+
+    n, prefs = len(p["courses"]), p["prefs"]
+    pairs = _on_pairs(active_rules(p))
+    try:
+        api.check_size(n, pairs, prefs)
+    except ValueError as e:
+        raise ProblemError(str(e))
+    if not pairs and not prefs:
+        raise ProblemError("no rules and no preferences: there is nothing for Grover to search for")
+    valid, _ = classical_valid_plans(pairs, prefer_0=prefs, n_decision=n)
+    if not valid:
+        raise ProblemError("no plan obeys every rule, so there is nothing to run on the chip")
+    try:
+        shots = int(shots)
+    except (TypeError, ValueError):
+        raise ProblemError("shots must be a whole number")
+    avail = hj.availability()
+    if not avail["available"]:
+        return {"status": "unavailable", "message": avail["message"]}
+    rounds = optimal_rounds(len(valid), 2 ** n)
+    qc = api.build(n, pairs, prefs, rounds, measure=True)
+    try:
+        job = hj.submit(qc, qubits=n + len(pairs), shots=shots, valid=valid)
+    except ValueError as e:
+        raise ProblemError(str(e))
+    except PermissionError as e:
+        return {"status": "unavailable", "message": str(e)}
+    return {**job, "rounds": rounds}
 
 
 # ---------------------------------------------------------------------------

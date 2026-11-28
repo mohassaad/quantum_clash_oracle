@@ -40,8 +40,13 @@
     <section class="problem" aria-labelledby="problem-h">
       <div class="panel-head">
         <h2 id="problem-h">The problem</h2>
-        <button class="link" id="reset" type="button">Reset example</button>
+        <button class="link" id="reset" type="button">Reset</button>
       </div>
+      <div class="seg mode" role="group" aria-label="Which timetable">
+        <button type="button" id="modeExample" aria-pressed="true">Our example</button>
+        <button type="button" id="modeCustom" aria-pressed="false">Custom timetable</button>
+      </div>
+      <p class="hint" id="modeHint">The four bottleneck courses from the project. Edit anything, or start a custom timetable.</p>
 
       <div class="block">
         <h3><span class="n">01</span>Courses to place</h3>
@@ -90,6 +95,17 @@
           <button class="btn" id="resample" type="button">Run again</button>
         </div>
         <label class="check"><input type="checkbox" id="showFixed" checked> Show the other classes in the week (sample data)</label>
+      </div>
+
+      <div class="block">
+        <h3><span class="n">05</span>Run</h3>
+        <p class="hint">The simulator re-runs on its own after every edit. Press Run to run now, or to send the problem to a real chip.</p>
+        <label class="check"><input type="checkbox" id="hwToggle"> Run on a real quantum computer (IBM)</label>
+        <p class="hint hwnote" id="hwNote" hidden></p>
+        <div class="runrow">
+          <button class="btn primary" id="runBtn" type="button">Run on the simulator</button>
+          <span class="hint" id="runInfo"></span>
+        </div>
       </div>
     </section>
 
@@ -153,6 +169,12 @@
 <section class="band">
   <div class="wrap">
     <h2>On a real quantum computer</h2>
+    <div class="hwlive" id="hwLive" hidden>
+      <h3 id="hwLiveTitle">Your run</h3>
+      <p class="jobstate" id="hwLiveState" aria-live="polite"></p>
+      <div class="metrics small" id="hwLiveMetrics"></div>
+      <div id="hwLiveCounts" class="hbars"></div>
+    </div>
     <p class="lede">Saved results from <code>results/</code> for the project's own problem. They don't change with your edits, and nothing on this page contacts IBM.</p>
     <div class="two">
       <div class="card">

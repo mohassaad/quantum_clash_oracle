@@ -13,6 +13,9 @@ The page (templates/index.html + static/) talks to this small JSON API:
   POST /api/solve      rules + Grover result + timetable clashes + interference curve
   POST /api/circuit    PNG drawing of one Grover round
   GET  /api/results    saved results/ files (real IBM run, noise sweep, ledger)
+  GET  /api/hardware            can this server use a real IBM chip? (never shows credentials)
+  POST /api/hardware/run        submit the problem to a real chip (returns at once)
+  GET  /api/hardware/job/<id>   poll a hardware job: connecting / queued / running / done / error
 All quantum work is done by backend/ (Qiskit).
 """
 import os
@@ -25,7 +28,7 @@ if str(ROOT) not in sys.path:
 
 from flask import Flask, Response, jsonify, render_template, request  # noqa: E402
 
-from frontend import service  # noqa: E402
+from frontend import hardware_jobs, service  # noqa: E402
 
 app = Flask(__name__)
 app.json.sort_keys = False
@@ -77,6 +80,25 @@ def api_circuit():
 @app.get("/api/results")
 def api_results():
     return jsonify(service.saved_results(ROOT / "results"))
+
+
+@app.get("/api/hardware")
+def api_hardware():
+    return jsonify(hardware_jobs.availability())
+
+
+@app.post("/api/hardware/run")
+def api_hardware_run():
+    data = request.get_json(silent=True) or {}
+    return jsonify(service.hardware_run(_payload(), data.get("hw_shots", hardware_jobs.MAX_SHOTS)))
+
+
+@app.get("/api/hardware/job/<job_id>")
+def api_hardware_job(job_id):
+    job = hardware_jobs.status(job_id)
+    if job is None:
+        return jsonify(error="unknown job"), 404
+    return jsonify(job)
 
 
 def main():

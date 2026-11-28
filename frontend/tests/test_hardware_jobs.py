@@ -1,0 +1,118 @@
+"""Real-hardware path of the front end, tested with fake IBM objects: no network, no credentials."""
+import os
+import sys
+import time
+from types import SimpleNamespace
+
+import pytest
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
+
+from frontend import hardware_jobs as hj  # noqa: E402
+from frontend.app import app  # noqa: E402
+
+TOKEN, CRN = "dummy-token-value", "dummy-crn-value"
+
+
+@pytest.fixture
+def client():
+    app.config["TESTING"] = True
+    return app.test_client()
+
+
+@pytest.fixture
+def three_courses(client):
+    d = client.get("/api/defaults").get_json()
+    return {"courses": d["courses"][:3], "options": d["options"], "prefs": []}   # 3 courses + 2 rules = 5 qubits
+
+
+@pytest.fixture
+def no_creds(monkeypatch):
+    monkeypatch.delenv("IBM_QUANTUM_TOKEN", raising=False)
+    monkeypatch.delenv("IBM_QUANTUM_CRN", raising=False)
+
+
+class FakeBits:
+    def get_counts(self):
+        return {"110": 450, "001": 430, "000": 120}      # Qiskit order (last bit first)
+
+
+class FakeJob:
+    def __init__(self):
+        self.states = ["QUEUED", "RUNNING", "DONE"]
+
+    def job_id(self):
+        return "fake-123"
+
+    def status(self):
+        return self.states.pop(0) if len(self.states) > 1 else self.states[0]
+
+    def result(self):
+        return [SimpleNamespace(data={"c_custom": FakeBits()})]
+
+
+@pytest.fixture
+def fake_ibm(monkeypatch):
+    monkeypatch.setenv("IBM_QUANTUM_TOKEN", TOKEN)
+    monkeypatch.setenv("IBM_QUANTUM_CRN", CRN)
+    monkeypatch.setattr(hj, "runtime_installed", lambda: True)
+    monkeypatch.setattr(hj, "connect", lambda: SimpleNamespace(name="ibm_fake"))
+    monkeypatch.setattr(hj, "transpile_for", lambda backend, qc: qc)
+    monkeypatch.setattr(hj, "make_sampler", lambda backend: SimpleNamespace(run=lambda pubs, shots: FakeJob()))
+    monkeypatch.setattr(hj, "STATUS_CACHE_S", 0.0)
+
+
+def _wait(client, job_id, until):
+    for _ in range(200):
+        job = client.get(f"/api/hardware/job/{job_id}").get_json()
+        if job["status"] in until:
+            return job
+        time.sleep(0.01)
+    raise AssertionError(f"job stuck in {job['status']}")
+
+
+def test_missing_credentials_give_a_clear_message(client, no_creds, three_courses):
+    avail = client.get("/api/hardware").get_json()
+    assert avail["available"] is False and "IBM_QUANTUM_TOKEN" in avail["message"]
+    r = client.post("/api/hardware/run", json=three_courses)
+    assert r.status_code == 200
+    body = r.get_json()
+    assert body["status"] == "unavailable" and "IBM_QUANTUM_TOKEN" in body["message"]
+
+
+def test_job_goes_queued_running_done(client, fake_ibm, three_courses):
+    r = client.post("/api/hardware/run", json={**three_courses, "hw_shots": 1000}).get_json()
+    assert r["status"] == "connecting" and r["qubits"] == 5 and r["rounds"] == 1
+    seen = {_wait(client, r["id"], {"queued", "running", "done"})["status"]}
+    job = _wait(client, r["id"], {"done"})
+    seen.add(job["status"])
+    assert job["backend"] == "ibm_fake" and job["ibm_job_id"] == "fake-123"
+    assert job["counts"] == {"000": 120, "011": 450, "100": 430}       # course order, like grover.run()
+    assert job["success_rate"] == pytest.approx(0.88)
+    assert TOKEN not in str(job) and CRN not in str(job)
+
+
+def test_limits_are_enforced(client, fake_ibm, three_courses, example_7q):
+    assert client.post("/api/hardware/run", json=example_7q).status_code == 400          # 7 qubits
+    r = client.post("/api/hardware/run", json={**three_courses, "hw_shots": 5000})
+    assert r.status_code == 400 and "1000 shots" in r.get_json()["error"]
+
+
+@pytest.fixture
+def example_7q(client):
+    d = client.get("/api/defaults").get_json()
+    return {"courses": d["courses"], "options": d["options"], "prefs": [0, 3]}
+
+
+def test_error_messages_never_contain_credentials(fake_ibm, monkeypatch):
+    def boom():
+        raise RuntimeError(f"login failed for {TOKEN} on {CRN}")
+    monkeypatch.setattr(hj, "connect", boom)
+    from frontend import solver_api as api
+    job = hj.submit(api.build(3, [(0, 1)], [], 1), qubits=4, shots=100, valid=["010", "100"])
+    for _ in range(200):
+        job = hj.status(job["id"])
+        if job["status"] == "error":
+            break
+        time.sleep(0.01)
+    assert job["status"] == "error" and TOKEN not in job["message"] and CRN not in job["message"]
