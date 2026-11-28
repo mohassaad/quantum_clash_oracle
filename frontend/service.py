@@ -74,6 +74,7 @@ class _LRU:
 
 SOLVE_CACHE = _LRU(256)
 CURVE_CACHE = _LRU(128)
+STATS_CACHE = _LRU(128)
 
 
 def problem_key(p):
@@ -220,11 +221,15 @@ def _solve(p):
     circuit = None
     specs = {t: circuit_spec(p, pairs, t) for t in THEMES}
     if specs["dark"]:
-        circuit = {"rounds": specs["dark"]["rounds"], "keys": {}}
+        circuit = {"rounds": specs["dark"]["rounds"], "keys": {}, "one": {}}
         for t, spec in specs.items():
             key = drawing.spec_key(spec)
             drawing.register(key, spec)      # either theme can be fetched by key; drawn on request
             circuit["keys"][t] = key
+            one = {**spec, "rounds": 1}      # a single round, readable at normal size
+            okey = drawing.spec_key(one)
+            drawing.register(okey, one)
+            circuit["one"][t] = okey
 
     return {
         "stage": 2 if prefs or prefs_b else 1,
@@ -315,6 +320,63 @@ def circuit_rounds(p):
     return optimal_rounds(len(valid), 2 ** n) if valid else 1
 
 
+BASIS_GATES = ["cx", "rz", "sx", "x"]           # same compile settings as backend/ledger.py
+
+
+def circuit_stats(p):
+    """Size of this problem's circuit: per stage as drawn, and after compiling to {cx, rz, sx, x}."""
+    from qiskit import QuantumCircuit, transpile
+
+    from backend.grover import diffuser
+
+    n = len(p["courses"])
+    pairs = _on_pairs(active_rules(p))
+    try:
+        api.check_size(n, pairs, p["prefs"], p["prefs_b"])
+    except ValueError as e:
+        raise ProblemError(str(e))
+    if not pairs and not p["prefs"] and not p["prefs_b"]:
+        raise ProblemError("no rules and no preferences: there is no oracle to measure")
+    rounds, nq = circuit_rounds(p), n + len(pairs)
+    key = problem_key({"n": n, "pairs": pairs, "prefs": p["prefs"], "prefs_b": p["prefs_b"], "rounds": rounds})
+
+    def ops(qc):
+        c = qc.count_ops()
+        return {"gates": sum(v for g, v in c.items() if g not in ("measure", "barrier")),
+                "cx": c.get("cx", 0), "x": c.get("x", 0), "h": c.get("h", 0)}
+
+    def compute():
+        with api.QISKIT_LOCK:
+            oracle = QuantumCircuit(nq)
+            api.make_oracle(n, pairs, p["prefs"], p["prefs_b"])(oracle)
+            diff = QuantumCircuit(nq)
+            diffuser(diff, list(range(n)))
+            full = api.build(n, pairs, p["prefs"], rounds, measure=True, prefs_b=p["prefs_b"])
+            tqc = transpile(full, basis_gates=BASIS_GATES, optimization_level=1, seed_transpiler=7)
+        compiled = tqc.count_ops()
+        o = ops(oracle)
+        return {
+            "qubits": nq, "courses": n, "checkers": len(pairs), "rounds": rounds,
+            "stages": [
+                {"name": "Start", "detail": f"{n} Hadamard gates", "gates": n, "repeat": 1},
+                {"name": "Oracle", "detail": f"{o['cx']} CNOTs compute and reset {len(pairs)} checkers, "
+                                             f"1 multi-controlled Z flips the sign"
+                                             + (f", {o['x']} X gates for preferences" if o["x"] else ""),
+                 "gates": o["gates"], "repeat": rounds},
+                {"name": "Diffuser", "detail": "H, X, multi-controlled Z, X, H on the course qubits",
+                 "gates": ops(diff)["gates"], "repeat": rounds},
+                {"name": "Measure", "detail": f"{n} measurements, one per course", "gates": n, "repeat": 1},
+            ],
+            "drawn_gates": ops(full)["gates"],
+            "compiled": {"depth": tqc.depth(), "cx": compiled.get("cx", 0),
+                         "gates": sum(v for g, v in compiled.items() if g not in ("measure", "barrier"))},
+            "hardware_ok": nq <= hj.MAX_QUBITS,
+            "hardware_limit": hj.MAX_QUBITS,
+        }
+
+    return STATS_CACHE.get_or_compute(key, compute)
+
+
 def circuit_png(p, theme="dark"):
     """The full Grover circuit (H, rounds x (oracle + diffuser), measure), drawn by Qiskit, as PNG bytes."""
     n = len(p["courses"])
@@ -363,6 +425,8 @@ def hardware_run(p, shots=hj.MAX_SHOTS):
         raise ProblemError(str(e))
     except PermissionError as e:
         return {"status": "unavailable", "message": str(e)}
+    except hj.Busy as e:
+        return {"status": "busy", "message": str(e), "job": hj.busy()}
     return {**job, "rounds": rounds}
 
 

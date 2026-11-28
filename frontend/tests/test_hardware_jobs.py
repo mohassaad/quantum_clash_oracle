@@ -20,6 +20,14 @@ def client():
     return app.test_client()
 
 
+@pytest.fixture(autouse=True)
+def fresh_jobs():
+    """Every test starts with no hardware jobs (they are kept in a module-level dict)."""
+    hj.JOBS.clear()
+    yield
+    hj.JOBS.clear()
+
+
 @pytest.fixture
 def three_courses(client):
     d = client.get("/api/defaults").get_json()
@@ -116,3 +124,25 @@ def test_error_messages_never_contain_credentials(fake_ibm, monkeypatch):
             break
         time.sleep(0.01)
     assert job["status"] == "error" and TOKEN not in job["message"] and CRN not in job["message"]
+
+
+def test_only_one_hardware_job_at_a_time(client, fake_ibm, three_courses, monkeypatch):
+    class SlowJob(FakeJob):
+        def __init__(self):
+            self.states = ["QUEUED"]                       # never finishes during this test
+    monkeypatch.setattr(hj, "make_sampler", lambda backend: SimpleNamespace(run=lambda pubs, shots: SlowJob()))
+    first = client.post("/api/hardware/run", json=three_courses).get_json()
+    assert first["status"] == "connecting"
+    second = client.post("/api/hardware/run", json=three_courses).get_json()
+    assert second["status"] == "busy" and "one runs at a time" in second["message"]
+    assert second["job"]["id"] == first["id"]
+    hj.JOBS[first["id"]]["status"] = "done"                # once it is finished, a new run is allowed
+    assert client.post("/api/hardware/run", json=three_courses).get_json()["status"] == "connecting"
+
+
+def test_old_finished_jobs_are_forgotten():
+    for k in range(hj.MAX_KEPT + 15):
+        hj.JOBS[f"old{k}"] = {"id": f"old{k}", "status": "done"}
+    with hj._LOCK:
+        hj._prune()
+    assert len(hj.JOBS) == hj.MAX_KEPT and "old0" not in hj.JOBS and f"old{hj.MAX_KEPT + 14}" in hj.JOBS

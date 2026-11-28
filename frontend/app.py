@@ -13,6 +13,7 @@ The page (templates/index.html + static/) talks to this small JSON API:
   POST /api/solve      rules + Grover result + timetable clashes + interference curve
   POST /api/circuit    PNG drawing of the full Grover circuit (blocking)
   GET  /api/circuit/<key>  the same drawing by key: PNG when ready, 202 while it is drawn in the background
+  POST /api/circuit/stats  circuit size per stage, and after compiling (loaded with the Circuit tab)
   POST /api/curve      probability of a valid plan after each round (loaded lazily by the page)
   GET  /api/results    saved results/ files (real IBM run, noise sweep, ledger)
   GET  /api/hardware            can this server use a real IBM chip? (never shows credentials)
@@ -97,6 +98,11 @@ def api_circuit_key(key):
     if png is None:
         return jsonify(status="drawing"), 202
     return Response(png, mimetype=drawing.mimetype(png), headers={"Cache-Control": "private, max-age=3600"})
+
+
+@app.post("/api/circuit/stats")
+def api_circuit_stats():
+    return jsonify(service.circuit_stats(_payload()))
 
 
 @app.post("/api/curve")

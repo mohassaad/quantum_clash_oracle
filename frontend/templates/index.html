@@ -55,6 +55,7 @@
       <button class="add" id="addCourse" type="button">+ Add course</button>
       <span class="hint pickhint" id="pickHint" aria-live="polite"></span>
     </div>
+    <p class="memory"><span id="memoryText">Start typing a course or doctor to see suggestions.</span><button class="link" id="forget" type="button" hidden>Forget what I typed</button></p>
     <div class="actionbar" role="group" aria-label="Timetable and runs">
       <div class="seg mode" role="group" aria-label="Which timetable" id="modeSeg" title="The four bottleneck courses from the project.">
         <button type="button" id="modeExample" aria-pressed="true">Our example</button>
@@ -62,15 +63,56 @@
       </div>
       <button class="link" id="reset" type="button" title="Start this timetable again from the beginning">Reset</button>
       <span class="actionbar-sep" aria-hidden="true"></span>
-      <button class="btn primary" id="runBtn" type="button" title="The simulator re-runs on its own after every edit. Press to run it now.">Run on the simulator</button>
+      <span class="autorun" id="autoRun" title="Every edit re-runs Grover on the simulator by itself.">Re-runs on the simulator after every edit</span>
+      <button class="btn" id="resample" type="button" title="Run the simulator again with new random shots (same problem)">New shots</button>
       <div class="ibm" id="ibmTimetable"></div>
     </div>
+    <div class="guide" id="ttGuide" hidden></div>
     <div class="tt-card">
       <div class="ttbar">
         <div class="plans" id="plans"></div>
         <label class="field inline view"><span>View</span><select id="view"></select></label>
       </div>
       <div id="timetable" class="ttgrid"></div>
+    </div>
+
+    <div class="setupgrid" role="group" aria-labelledby="setup-h">
+      <h2 class="sr" id="setup-h">Setup</h2>
+      <div class="block">
+        <h3><span class="n">01</span>The two slots to choose from</h3>
+        <div class="slotpick">
+          <label class="field"><span>Slot A (bit 0)</span><select id="opt0"></select></label>
+          <label class="field"><span>Slot B (bit 1)</span><select id="opt1"></select></label>
+        </div>
+        <label class="check" id="fixedRow"><input type="checkbox" id="showFixed"> Show the other classes in the week (grey, sample data)</label>
+      </div>
+      <div class="block" id="rulesBlock">
+        <h3><span class="n">02</span>Clash rules</h3>
+        <p class="hint">Found from the courses. Two courses in a rule must get different slots. Click a rule to switch it off or on.</p>
+        <div id="rules" class="rules"></div>
+        <div class="addrule">
+          <select id="ruleA" aria-label="First course"></select>
+          <span>≠</span>
+          <select id="ruleB" aria-label="Second course"></select>
+          <button class="btn" id="addRule" type="button">Add rule</button>
+        </div>
+      </div>
+      <div class="block">
+        <h3><span class="n">03</span>Grover settings</h3>
+        <div class="seg" role="group" aria-label="Rounds">
+          <button type="button" id="roundsAuto" aria-pressed="true">Best rounds</button>
+          <button type="button" id="roundsManual" aria-pressed="false">Choose rounds</button>
+        </div>
+        <div class="stepper" id="stepper" hidden>
+          <button type="button" id="rMinus" aria-label="Fewer rounds">−</button>
+          <output id="rVal">2</output>
+          <button type="button" id="rPlus" aria-label="More rounds">+</button>
+          <span class="hint">rounds</span>
+        </div>
+        <label class="field shots"><span>Shots</span>
+          <select id="shots"><option>256</option><option>512</option><option selected>1024</option><option>2048</option><option>4096</option></select>
+        </label>
+      </div>
     </div>
   </div>
 </section>
@@ -79,13 +121,28 @@
 <section class="band panel" id="panel-circuit" role="tabpanel" aria-labelledby="tab-circuit" tabindex="-1" hidden>
   <div class="wrap">
     <div class="panel-head ibm-head">
-      <h2>The oracle</h2>
+      <h2>The circuit</h2>
       <div class="ibm" id="ibmCircuit"></div>
     </div>
+    <p class="lede" id="circLede"></p>
+    <div class="metrics circstats" id="circStats"></div>
+
+    <div class="card circ-hero">
+      <div class="tt-top">
+        <div class="seg circview" role="group" aria-label="How much of the circuit">
+          <button type="button" data-cview="one" aria-pressed="true">One round</button>
+          <button type="button" data-cview="full" aria-pressed="false">Full circuit</button>
+        </div>
+        <div class="circ-tools"><span class="hint" id="circHint"></span><button type="button" class="btn" id="circMax" disabled>Maximize</button></div>
+      </div>
+      <ol class="anatomy" id="anatomy" aria-label="The parts of the circuit, in order"></ol>
+      <div class="circuit" id="circuit"><span class="hint">Drawing…</span></div>
+    </div>
+
     <div class="two">
       <div class="card">
-        <h3>What the oracle checks</h3>
-        <p class="hint">One checker qubit per active rule. The oracle flips the sign of a plan only when every checker is on and every preference is met. Click a rule to switch it off or on; the circuit below redraws.</p>
+        <h3>Qubit map</h3>
+        <p class="hint">What every wire in the drawing stands for. Checker qubits are the clash rules: click one to switch it off or on, and the circuit redraws.</p>
         <div id="oracle"></div>
       </div>
       <div class="card">
@@ -98,69 +155,12 @@
         </ol>
       </div>
     </div>
-    <div class="card">
-      <div class="tt-top"><h3>The full Grover circuit</h3>
-        <div class="circ-tools"><span class="hint" id="circHint"></span><button type="button" class="btn" id="circMax" disabled>Maximize</button></div>
-      </div>
-      <div class="circuit" id="circuit"><span class="hint">Drawing…</span></div>
-    </div>
   </div>
 </section>
 
 <!-- ============================ TAB 3: ANALYSIS ============================ -->
 <section class="band panel" id="panel-analysis" role="tabpanel" aria-labelledby="tab-analysis" tabindex="-1" hidden>
   <div class="wrap">
-    <h2>Setup</h2>
-    <p class="lede">Describe the courses that compete for two time slots. A Grover search on a quantum simulator finds the timetable where nothing clashes. Courses that share a doctor, student group or room get a clash rule.</p>
-    <div class="setup">
-      <div class="block">
-        <h3>Suggestions</h3>
-        <p class="hint">Example / Custom, Reset and the Run buttons are on the Timetable tab.</p>
-        <p class="memory"><span id="memoryText">Start typing a course or doctor to see suggestions.</span><button class="link" id="forget" type="button" hidden>Forget what I typed</button></p>
-      </div>
-      <div class="block">
-        <h3><span class="n">01</span>The two slots to choose from</h3>
-      <div class="slotpick">
-          <label class="field"><span>Slot A (bit 0)</span><select id="opt0"></select></label>
-          <label class="field"><span>Slot B (bit 1)</span><select id="opt1"></select></label>
-        </div>
-      </div>
-
-      <div class="block">
-          <h3><span class="n">02</span>Clash rules</h3>
-          <p class="hint">Found from the courses. Two courses in a rule must get different slots. Click a rule to switch it off or on.</p>
-          <div id="rules" class="rules"></div>
-          <div class="addrule">
-            <select id="ruleA" aria-label="First course"></select>
-            <span>≠</span>
-            <select id="ruleB" aria-label="Second course"></select>
-            <button class="btn" id="addRule" type="button">Add rule</button>
-          </div>
-        </div>
-
-      <div class="block">
-          <h3><span class="n">03</span>Grover settings</h3>
-          <div class="seg" role="group" aria-label="Rounds">
-            <button type="button" id="roundsAuto" aria-pressed="true">Best rounds</button>
-            <button type="button" id="roundsManual" aria-pressed="false">Choose rounds</button>
-          </div>
-          <div class="stepper" id="stepper" hidden>
-            <button type="button" id="rMinus" aria-label="Fewer rounds">−</button>
-            <output id="rVal">2</output>
-            <button type="button" id="rPlus" aria-label="More rounds">+</button>
-            <span class="hint">rounds</span>
-          </div>
-          <div class="settings">
-            <label class="field"><span>Shots</span>
-              <select id="shots"><option>256</option><option>512</option><option selected>1024</option><option>2048</option><option>4096</option></select>
-            </label>
-            <button class="btn" id="resample" type="button">Run again</button>
-          </div>
-          <label class="check" id="fixedRow"><input type="checkbox" id="showFixed"> Show the other classes in the week (grey, sample data)</label>
-        </div>
-
-    </div>
-
     <section class="result" id="result" aria-labelledby="result-h">
       <h2 id="result-h">Result</h2>
       <div class="status" id="status"><span class="dot"></span><span id="statusText">Solving…</span></div>
@@ -283,6 +283,10 @@
   <div class="tb-foot" id="sideFoot">
     <div class="tb-theme" id="sideTheme"><span class="tb-foot-label"><b data-t="light">Light</b> / <b data-t="dark">Dark</b></span></div>
     <p class="tb-status" id="sideStatus" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="sideStatusText">Simulator</span></p>
+    <button type="button" class="side-toggle" id="sideToggle" aria-controls="tabbar" aria-expanded="true" title="Minimize the sidebar  ( [ )">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5L9 12l5.5 5.5"/><path d="M19.5 4.5v15"/></svg>
+      <span>Minimize sidebar</span>
+    </button>
   </div>
 </nav>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -295,6 +299,13 @@
 </svg>
 
 <script id="boot" type="application/json">{{ boot|tojson }}</script>
-<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+<!-- the page logic, in order; deferred classic scripts that share one scope (see static/js/) -->
+<script src="{{ url_for('static', filename='js/01-core.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/02-solve.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/03-courses.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/04-results.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/05-circuit.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/06-shell.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/07-events.js') }}" defer></script>
 </body>
 </html>
