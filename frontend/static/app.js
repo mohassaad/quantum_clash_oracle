@@ -917,7 +917,7 @@ function renderTimetable() {
 
   let grid = `<div class="scroll tt-grid"><table class="week"><thead><tr><th class="t"></th>${D.days.map((d) => `<th>${d}</th>`).join("")}</tr></thead><tbody>`;
   D.slots.forEach((s, k) => {
-    grid += `<tr><td class="t"><b>${esc(s.label)}</b>${esc(s.time)}</td>`;
+    grid += `<tr><td class="t" title="${esc(s.label)}, ${esc(s.time)}"><b>${esc(s.label)}</b><span>${esc(s.time)}</span></td>`;
     for (const d of D.days) {
       const opt = R.options.findIndex((o) => o[0] === d && o[1] === k + 1);
       grid += `<td class="${hot.has(d + (k + 1)) ? "hot" : cand.has(d + (k + 1)) ? "cand" : ""}" data-cell="${d}|${k + 1}">${opt >= 0 ? `<span class="optmark">Slot ${"AB"[opt]}</span>` : ""}${cell(d, k + 1)}</td>`;
