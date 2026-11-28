@@ -890,14 +890,14 @@ function renderCurve(rows) {
     const step = W < 420 && kmax > 8 ? 2 : 1;
     for (let k = 0; k <= kmax; k += step) s += `<text x="${x(k)}" y="${H - 14}" text-anchor="middle">${k}</text>`;
     s += `<text x="${(L + W - Rm) / 2}" y="${H - 1}" text-anchor="middle">Grover rounds</text>`;
-    s += `<line x1="${L}" x2="${W - Rm}" y1="${y(M / N)}" y2="${y(M / N)}" stroke="var(--faint)" stroke-dasharray="4 4"/>`;
+    s += `<line x1="${L}" x2="${W - Rm}" y1="${y(M / N)}" y2="${y(M / N)}" stroke="var(--g-random)" stroke-dasharray="5 4"/>`;
     let d = "";
     for (let i = 0; i <= 200; i++) { const k = (i / 200) * kmax; d += (i ? "L" : "M") + x(k).toFixed(1) + "," + y(Math.sin((2 * k + 1) * theta) ** 2).toFixed(1); }
-    s += `<path d="${d}" fill="none" stroke="var(--line2)" stroke-width="1.5"/>`;
-    s += `<line x1="${x(R.rounds)}" x2="${x(R.rounds)}" y1="${T}" y2="${H - B}" stroke="var(--ink2)" stroke-dasharray="2 3"/>`;
-    for (const r of rows) s += `<circle cx="${x(r.k)}" cy="${y(r.p)}" r="${r.k === R.rounds ? 6 : 4}" fill="var(--accent)"/>`;
+    s += `<path d="${d}" fill="none" stroke="var(--g-theory)" stroke-width="2" stroke-opacity=".8"/>`;
+    s += `<line x1="${x(R.rounds)}" x2="${x(R.rounds)}" y1="${T}" y2="${H - B}" stroke="var(--g-mark)" stroke-dasharray="3 3"/>`;
+    for (const r of rows) s += `<circle cx="${x(r.k)}" cy="${y(r.p)}" r="${r.k === R.rounds ? 6 : 4}" fill="var(--g-dot)" style="filter:drop-shadow(0 0 ${r.k === R.rounds ? 8 : 4}px var(--g-dot-glow))"/>`;
     const lx = Math.min(x(R.rounds) + 8, W - 130);
-    s += `<text x="${lx}" y="${T + 12}" style="fill:var(--ink);font-weight:500">your run: ${R.rounds} round${R.rounds === 1 ? "" : "s"}</text>`;
+    s += `<text x="${lx}" y="${T + 12}" style="fill:var(--g-mark);font-weight:600">your run: ${R.rounds} round${R.rounds === 1 ? "" : "s"}</text>`;
     return s + "</svg>";
   });
   $("#curveTable").innerHTML = `<div class="scroll"><table class="data"><thead><tr><th>Rounds</th><th>P(valid), simulation</th><th>Theory</th></tr></thead><tbody>${rows.map((r) => `<tr${r.k === R.rounds ? ' style="font-weight:700"' : ""}><td>${r.k}${r.k === R.best_rounds ? " (best)" : ""}</td><td>${pct(r.p)}</td><td>${pct(r.theory)}</td></tr>`).join("")}</tbody></table></div>`;

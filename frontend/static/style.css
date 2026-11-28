@@ -16,7 +16,8 @@
   --title-hi:#3ee6ff;--title-glow:0 0 18px rgba(62,230,255,.55);
   --logo-glow:drop-shadow(0 0 10px rgba(62,230,255,.35));
   --d0:#3ee6ff;--d1:#ff8a5c;--d2:#3cf5a6;--d3:#ffd166;--d4:#b98bff;--d5:#ff5fd2;       /* answer digits, one per course */
-  --digit-glow:0 0 18px color-mix(in srgb,var(--c) 70%,transparent),0 0 4px color-mix(in srgb,var(--c) 60%,transparent)}
+  --digit-glow:0 0 18px color-mix(in srgb,var(--c) 70%,transparent),0 0 4px color-mix(in srgb,var(--c) 60%,transparent);
+  --g-theory:#b98bff;--g-random:#ffd166;--g-mark:#3ee6ff;--g-dot:#3ee6ff;--g-dot-glow:#3ee6ff}   /* the round-by-round graph */
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;background:var(--bg)}
