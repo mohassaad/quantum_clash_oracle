@@ -45,8 +45,8 @@
 <!-- ============================ TAB 1: TIMETABLE ============================ -->
 <section class="band panel" id="panel-timetable" role="tabpanel" aria-labelledby="tab-timetable" tabindex="-1">
   <div class="wrap ttview" id="ttView">
-    <div id="courses" class="courses-row"></div>
-    <div class="courses-foot">
+    <div class="chipbar">
+      <div id="courses" class="chips" role="list" aria-label="Courses: drag onto the timetable, or edit"></div>
       <button class="add" id="addCourse" type="button">+ Add course</button>
     </div>
     <div class="card tt-card">
@@ -218,6 +218,16 @@
 </section>
 </main>
 
+
+<!-- course details: a drawer that slides over the page -->
+<div class="drawer-scrim" id="drawerScrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" inert>
+  <div class="drawer-head">
+    <h2 id="drawerTitle">Course</h2>
+    <button type="button" class="link" id="drawerClose">Close</button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+</aside>
 
 <!-- ===================== Liquid-glass tab bar (the only glass on the page) ===================== -->
 <nav class="tabbar" id="tabbar" aria-label="Sections">

@@ -141,7 +141,7 @@ function acKey(ev) {
   if (ev.key === "ArrowDown" && n) { AC.active = (AC.active + 1) % n; acMark(); ev.preventDefault(); }
   else if (ev.key === "ArrowUp" && n) { AC.active = (AC.active - 1 + n) % n; acMark(); ev.preventDefault(); }
   else if (ev.key === "Enter" && AC.active >= 0) { acPick(AC.active); ev.preventDefault(); }
-  else if (ev.key === "Escape") { acClose(); ev.preventDefault(); }
+  else if (ev.key === "Escape") { acClose(); ev.preventDefault(); ev.stopPropagation(); }   // Esc closes the list, not the drawer
 }
 
 function renderMemory() {
@@ -189,7 +189,8 @@ function maybeAutofill(i) {
   for (const f of changes) c[f] = k[f];
   c.short = uniqueShort(k.short, i);
   c._filledFrom = lc(c.name);
-  const card = document.querySelectorAll("#courses .course")[i];
+  const card = document.querySelector(`#drawerBody .course[data-ci="${i}"]`);
+  renderChips();
   for (const f of ["short", ...MEM_FIELDS]) { const el = card?.querySelector(`[data-f="${f}"]`); if (el) el.value = c[f]; }
   const note = card?.querySelector(".filled");
   if (note) {
@@ -430,35 +431,82 @@ function setStatus(kind, text) {
 }
 
 // ---------------------------------------------------------------- problem panel
+const GRIP = `<svg viewBox="0 0 10 16" aria-hidden="true"><circle cx="2.5" cy="3" r="1.3"/><circle cx="7.5" cy="3" r="1.3"/><circle cx="2.5" cy="8" r="1.3"/><circle cx="7.5" cy="8" r="1.3"/><circle cx="2.5" cy="13" r="1.3"/><circle cx="7.5" cy="13" r="1.3"/></svg>`;
+const PENCIL = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.2 2.3l2.5 2.5-8 8-3.1.6.6-3.1z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
+
 function renderCourses() {
-  $("#courses").innerHTML = S.courses.map((c, i) => `
-    <div class="course" style="--c:${color(i)}" data-ci="${i}">
-      <div class="course-top">
-        <button type="button" class="handle" data-drag="${i}" aria-label="Move ${esc(short(c))}: drag to reorder or onto the timetable; arrow keys reorder"
-          title="Drag to reorder, or drop on a timetable cell to make it Slot A or B"><svg viewBox="0 0 10 16" aria-hidden="true"><circle cx="2.5" cy="3" r="1.3"/><circle cx="7.5" cy="3" r="1.3"/><circle cx="2.5" cy="8" r="1.3"/><circle cx="7.5" cy="8" r="1.3"/><circle cx="2.5" cy="13" r="1.3"/><circle cx="7.5" cy="13" r="1.3"/></svg></button>
-        <span class="acwrap"><input type="text" class="name" data-i="${i}" data-f="name" value="${esc(c.name)}" aria-label="Course name" maxlength="60"
-          data-ac role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" spellcheck="false"></span>
-        <input type="text" class="short" data-i="${i}" data-f="short" value="${esc(c.short)}" aria-label="Short name" placeholder="Short" maxlength="12">
-      </div>
-      <div class="course-grid">
-        ${["lecturer", "group", "room"].map((f) => `<label><span class="mini">${{ lecturer: "Doctor", group: "Student group", room: "Room" }[f]}</span>
-          <span class="acwrap"><input type="text" data-i="${i}" data-f="${f}" value="${esc(c[f])}" maxlength="60"
-            data-ac role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" spellcheck="false"></span></label>`).join("")}
-      </div>
-      <div class="filled" hidden></div>
-      <div class="course-foot">
-        <div class="prefwrap"><span class="mini">Preference</span><div class="seg pref" role="group" aria-label="Preference for ${esc(short(c))}">
-          ${[["", "None"], ["A", "Slot A"], ["B", "Slot B"]].map(([v, label]) => `<button type="button" data-prefset="${i}" data-v="${v}"
-            aria-pressed="${(c.pref || "") === v}" title="${v ? "Prefers " + esc(slotName(S.options[v === "A" ? 0 : 1])) : "No preference: either slot is fine"}">${label}</button>`).join("")}
-        </div></div>
-        <button type="button" class="remove" data-del="${i}" ${S.courses.length <= D.limits.min_courses ? "disabled" : ""}>Remove</button>
-      </div>
-    </div>`).join("");
-  acClose();
+  renderChips();
+  renderDrawer();
   renderMemory();
   $("#addCourse").disabled = S.courses.length >= D.limits.max_courses;
-  $("#addCourse").textContent = S.courses.length >= D.limits.max_courses ? `Maximum ${D.limits.max_courses} courses` : "+ Add a course";
+  $("#addCourse").textContent = S.courses.length >= D.limits.max_courses ? `Max ${D.limits.max_courses} courses` : "+ Add course";
   renderRulePickers();
+}
+
+// compact chips: drag handle, colour edge, short name, edit
+function renderChips() {
+  $("#courses").innerHTML = S.courses.map((c, i) => `
+    <div class="chip" style="--c:${color(i)}" data-ci="${i}" role="listitem">
+      <button type="button" class="handle" data-drag="${i}" aria-label="Move ${esc(short(c))}: drag to reorder or onto the timetable; arrow keys reorder"
+        title="Drag to reorder, or onto a timetable cell">${GRIP}</button>
+      <span class="chip-name" title="${esc(c.name)}">${esc(short(c))}</span>
+      <button type="button" class="chip-edit" data-edit="${i}" aria-label="Edit ${esc(short(c))}" title="Edit">${PENCIL}</button>
+    </div>`).join("");
+}
+
+// ---------------------------------------------------------------- course drawer
+const DRAWER = { course: null, opener: null };
+function courseCard(c, i) {
+  return `
+    <div class="course" style="--c:${color(i)}" data-ci="${i}">
+      <label class="field"><span>Course name</span><span class="acwrap"><input type="text" class="name" data-i="${i}" data-f="name" value="${esc(c.name)}" maxlength="60"
+        data-ac role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" spellcheck="false"></span></label>
+      <label class="field"><span>Short name</span><input type="text" class="short" data-i="${i}" data-f="short" value="${esc(c.short)}" placeholder="${esc(short({ name: c.name }))}" maxlength="12"></label>
+      ${["lecturer", "group", "room"].map((f) => `<label class="field"><span>${{ lecturer: "Doctor", group: "Student group", room: "Room" }[f]}</span>
+        <span class="acwrap"><input type="text" data-i="${i}" data-f="${f}" value="${esc(c[f])}" maxlength="60"
+          data-ac role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" spellcheck="false"></span></label>`).join("")}
+      <div class="filled" hidden></div>
+      <div class="field"><span>Preference</span><div class="seg pref" role="group" aria-label="Preference for ${esc(short(c))}">
+        ${[["", "None"], ["A", "Slot A"], ["B", "Slot B"]].map(([v, label]) => `<button type="button" data-prefset="${i}" data-v="${v}"
+          aria-pressed="${(c.pref || "") === v}" title="${v ? "Prefers " + esc(slotName(S.options[v === "A" ? 0 : 1])) : "No preference: either slot is fine"}">${label}</button>`).join("")}
+      </div></div>
+      <button type="button" class="remove" data-del="${i}" ${S.courses.length <= D.limits.min_courses ? "disabled" : ""}>Remove this course</button>
+    </div>`;
+}
+
+function renderDrawer() {
+  if (!DRAWER.course) return;
+  const i = S.courses.indexOf(DRAWER.course);
+  if (i < 0) { closeDrawer(); return; }
+  acClose();
+  $("#drawerTitle").textContent = short(DRAWER.course);
+  $("#drawerBody").innerHTML = courseCard(DRAWER.course, i);
+}
+
+function openDrawer(i, opener) {
+  DRAWER.course = S.courses[i];
+  DRAWER.opener = opener || null;
+  renderDrawer();
+  const d = $("#drawer");
+  d.inert = false;
+  d.classList.add("open");
+  $("#drawerScrim").classList.add("on");
+  for (const el of [$("header"), $("main"), $("#tabbar")]) el.inert = true;   // keep focus in the drawer
+  setTimeout(() => $("#drawerBody input.name")?.focus(), 30);
+}
+
+function closeDrawer() {
+  if (!DRAWER.course) return;
+  const c = DRAWER.course;
+  DRAWER.course = null;
+  acClose();
+  const d = $("#drawer");
+  d.classList.remove("open");
+  d.inert = true;
+  $("#drawerScrim").classList.remove("on");
+  for (const el of [$("header"), $("main"), $("#tabbar")]) el.inert = false;
+  const i = S.courses.indexOf(c);
+  (i >= 0 ? document.querySelector(`[data-edit="${i}"]`) : $("#addCourse"))?.focus();
 }
 
 function renderRulePickers() {
@@ -530,7 +578,7 @@ function setCandidate(bit, day, slot) {
 
 const DRAG = { on: false };
 function dragStart(ev, i) {
-  const card = ev.target.closest(".course");
+  const card = ev.target.closest(".chip");
   Object.assign(DRAG, { on: false, i, id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, card, ghost: null, target: null, raf: 0, x: ev.clientX, y: ev.clientY });
   ev.target.closest(".handle").setPointerCapture(ev.pointerId);
 }
@@ -553,7 +601,7 @@ function dragFrame() {
   if (!DRAG.on) return;
   DRAG.ghost.style.transform = `translate3d(${DRAG.x + 14}px,${DRAG.y + 10}px,0)`;
   const el = document.elementFromPoint(DRAG.x, DRAG.y);
-  const card = el?.closest("#courses .course"), cell = el?.closest("td[data-cell]");
+  const card = el?.closest("#courses .chip"), cell = el?.closest("td[data-cell]");
   dragClearTarget();
   DRAG.target = null;
   if (card && card !== DRAG.card) {
@@ -1380,33 +1428,33 @@ function initTabs(onChange) {
 
 // ---------------------------------------------------------------- events
 function wire() {
-  $("#courses").addEventListener("input", (ev) => {
+  $("#drawerBody").addEventListener("input", (ev) => {
     const t = ev.target;
     if (t.dataset.f) {
       const i = +t.dataset.i, c = S.courses[i];
       c[t.dataset.f] = t.value;
       if (t.dataset.f === "name" && c._filledFrom && c._filledFrom !== lc(t.value)) c._filledFrom = null;
-      if (t.dataset.f === "name" || t.dataset.f === "short") renderRulePickers();
+      if (t.dataset.f === "name" || t.dataset.f === "short") { renderRulePickers(); renderChips(); $("#drawerTitle").textContent = short(c); }
       if (t.matches("[data-ac]")) acUpdate(t);           // live suggestions on every keystroke
       solve(`Edited ${short(c)}`);
     }
   });
-  $("#courses").addEventListener("focusin", (ev) => { if (ev.target.matches("[data-ac]")) acUpdate(ev.target); });
-  $("#courses").addEventListener("focusout", (ev) => { if (ev.target === AC.input) setTimeout(() => { if (document.activeElement !== AC.input) acClose(); }, 120); });
-  $("#courses").addEventListener("keydown", (ev) => { if (ev.target.matches("[data-ac]")) acKey(ev); });
+  $("#drawerBody").addEventListener("focusin", (ev) => { if (ev.target.matches("[data-ac]")) acUpdate(ev.target); });
+  $("#drawerBody").addEventListener("focusout", (ev) => { if (ev.target === AC.input) setTimeout(() => { if (document.activeElement !== AC.input) acClose(); }, 120); });
+  $("#drawerBody").addEventListener("keydown", (ev) => { if (ev.target.matches("[data-ac]")) acKey(ev); });
   // mousedown (not click) so the input keeps focus while an option is picked
-  $("#courses").addEventListener("mousedown", (ev) => {
+  $("#drawerBody").addEventListener("mousedown", (ev) => {
     const li = ev.target.closest(".ac li[data-k]");
     if (li) { ev.preventDefault(); acPick(+li.dataset.k); }
   });
-  $("#courses").addEventListener("change", (ev) => {
+  $("#drawerBody").addEventListener("change", (ev) => {
     const t = ev.target;
     if (!t.dataset.f) return;
     const i = +t.dataset.i;
     if (t.dataset.f === "name") maybeAutofill(i);
     remember(i);
   });
-  $("#courses").addEventListener("click", (ev) => {
+  $("#drawerBody").addEventListener("click", (ev) => {
     const ps = ev.target.closest("[data-prefset]");
     if (ps) {
       const c = S.courses[+ps.dataset.prefset];
@@ -1416,7 +1464,7 @@ function wire() {
       return;
     }
     const b = ev.target.closest("[data-del]");
-    if (b) removeCourse(+b.dataset.del);
+    if (b) { const i = +b.dataset.del; closeDrawer(); removeCourse(i); return; }
     const u = ev.target.closest("[data-undo]");
     if (u) {
       const i = +u.dataset.undo, c = S.courses[i];
@@ -1427,6 +1475,12 @@ function wire() {
       solve(`Undid the fill for ${name}`);
     }
   });
+  $("#courses").addEventListener("click", (ev) => {
+    const e = ev.target.closest("[data-edit]");
+    if (e) openDrawer(+e.dataset.edit, e);
+  });
+  $("#drawerScrim").addEventListener("click", closeDrawer);
+  $("#drawerClose").addEventListener("click", closeDrawer);
   $("#courses").addEventListener("pointerdown", (ev) => {
     const h = ev.target.closest("[data-drag]");
     if (h && ev.button === 0) { ev.preventDefault(); dragStart(ev, +h.dataset.drag); }
@@ -1446,7 +1500,7 @@ function wire() {
       document.querySelector(`[data-drag="${i + d}"]`)?.focus();
     }
   });
-  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { if (DRAG.on) dragEnd(null, true); closeAsk(); } });
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { if (DRAG.on) dragEnd(null, true); closeAsk(); closeDrawer(); } });
   document.addEventListener("pointerdown", (ev) => { if (!ev.target.closest("#ask")) closeAsk(); });
   $("#forget").addEventListener("click", () => {
     MEM = { courses: [], lecturer: [], group: [], room: [] };
@@ -1459,8 +1513,8 @@ function wire() {
     S.courses.push({ name: `Course ${n}`, short: "", lecturer: "", group: "", room: "", pref: "", col: freeColour() });
     renderCourses();
     solve("Added a course");
-    const inputs = document.querySelectorAll("#courses .name");
-    inputs[inputs.length - 1]?.select();
+    openDrawer(S.courses.length - 1, $("#addCourse"));
+    setTimeout(() => $("#drawerBody input.name")?.select(), 40);
   });
   const onRuleClick = (ev) => {
     const b = ev.target.closest("[data-rule]");
