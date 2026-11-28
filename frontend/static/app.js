@@ -1145,52 +1145,61 @@ async function hwAvailability() {
   return HWA;
 }
 
-function qubitsNow() {
-  if (R) return R.qubits;
-  return S.courses.length;
-}
-
-function renderRunStep() {
-  const btn = $("#runBtn"), note = $("#hwNote");
-  $("#hwToggle").checked = S.hw;
-  if (!S.hw) {
-    btn.textContent = "Run on the simulator"; btn.disabled = false; note.hidden = true;
-    $("#runInfo").textContent = "";
-    return;
+// The "Run on a real IBM quantum computer" button (Circuit header and Analysis). Disabled, with
+// the reason, when the server has no IBM credentials or the circuit needs more than 5 qubits.
+const IBM = { confirm: null };
+function ibmState() {
+  const a = HWA, r = lastFinal, busy = hwJob && !["done", "error"].includes(hwJob.status);
+  if (busy) return { ok: false, label: `Job ${hwJob.status} on ${hwJob.backend || "IBM"}…`, why: "You can keep working; the result appears in Analysis." };
+  if (!a) return { ok: false, why: "Checking IBM access…" };
+  if (!a.available) {
+    return { ok: false, why: /IBM_QUANTUM_(TOKEN|CRN)/.test(a.message || "")
+      ? "Disabled: IBM_QUANTUM_TOKEN and IBM_QUANTUM_CRN are not set on the server."
+      : `Disabled: ${a.message}` };
   }
-  btn.textContent = "Run on a real quantum computer";
-  const a = HWA;
-  let msg = "", ok = true;
-  if (!a) { msg = "Checking whether this server can reach IBM Quantum…"; ok = false; }
-  else if (!a.available) { msg = a.message; ok = false; }
-  else if (qubitsNow() > a.max_qubits) {
-    msg = `This problem needs ${qubitsNow()} qubits. Real runs are limited to ${a.max_qubits} qubits (and ${a.max_shots} shots) to save the free 10-minute budget: remove a course or a rule.`;
-    ok = false;
-  } else msg = `Uses ${qubitsNow()} qubits and ${Math.min(S.shots, a.max_shots)} shots of your IBM time. The job runs in the background; you can keep editing.`;
-  note.textContent = msg; note.hidden = false;
-  btn.disabled = !ok || (hwJob && !["done", "error"].includes(hwJob.status));
-  $("#runInfo").textContent = hwJob && !["done", "error"].includes(hwJob.status) ? "A job is already running." : "";
+  if (!r) return { ok: false, why: "Waiting for the first result…" };
+  if (r.qubits > a.max_qubits) return { ok: false, why: `Needs ${r.qubits} qubits: the free plan and today's chips limit this to ${a.max_qubits} qubits.` };
+  if (!r.valid.length) return { ok: false, why: "No plan obeys every rule, so there is nothing to search for." };
+  if (!r.rules.some((x) => x.on) && !nPrefs(r)) return { ok: false, why: "No rules or preferences: nothing to search for." };
+  return { ok: true, why: `${r.qubits} qubits, ${Math.min(S.shots, a.max_shots)} shots.` };
 }
 
-async function runNow() {
-  if (!S.hw) { clearTimeout(timer); runSolve(); return; }
+function renderIbm() {
+  const st = ibmState();
+  for (const id of ["ibmCircuit", "ibmAnalysis"]) {
+    const box = document.getElementById(id);
+    if (IBM.confirm === id && st.ok) {
+      box.innerHTML = `<span class="ibm-confirm" role="group" aria-label="Confirm the real-hardware run">This uses your free IBM minutes. Run?
+        <button type="button" class="btn primary" data-ibm-yes>Run</button><button type="button" class="link" data-ibm-no>Cancel</button></span>`;
+      continue;
+    }
+    box.innerHTML = `<button type="button" class="btn ibm-btn" data-ibm-run ${st.ok ? "" : "disabled"} aria-describedby="${id}-why">${esc(st.label || "Run on a real IBM quantum computer")}</button>
+      <span class="ibm-why" id="${id}-why">${esc(st.why)}</span>`;
+  }
+}
+
+function renderRunStep() { renderIbm(); }
+
+async function runNow() { clearTimeout(timer); runSolve(); }      // Setup's Run button: the simulator
+
+async function runHardware() {
+  IBM.confirm = null;
   const a = await hwAvailability();
-  if (!a.available) { renderRunStep(); return; }
-  $("#runBtn").disabled = true;
+  if (!a.available || !ibmState().ok) { renderIbm(); return; }
+  const r = lastFinal;
+  const sim = { counts: r.counts, success_rate: r.success_rate, shots: r.shots, valid: r.valid };
   try {
-    const body = { ...payload(), hw_shots: Math.min(S.shots, a.max_shots) };
-    const job = await (await post("/api/hardware/run", body)).json();
-    if (job.status === "unavailable") { HWA = { ...a, available: false, message: job.message }; toast("Real hardware is not set up on this server"); renderRunStep(); return; }
-    hwJob = { ...job, names: S.courses.map(short) };
+    const job = await (await post("/api/hardware/run", { ...JSON.parse(r._k || JSON.stringify(payload())), hw_shots: Math.min(S.shots, a.max_shots) })).json();
+    if (job.status === "unavailable") { HWA = { ...a, available: false, message: job.message }; toast("Real hardware is not set up on this server"); renderIbm(); return; }
+    hwJob = { ...job, sim, n: r.courses.length };
     toast("Sending the job to IBM Quantum…");
-    renderHwJob();
     pollHw();
   } catch (e) {
-    hwJob = { status: "error", message: e.message };
+    hwJob = { status: "error", message: e.message, sim };
     toast(esc(e.message));
-    renderHwJob();
   }
-  renderRunStep();
+  renderHwJob();
+  renderIbm();
 }
 
 function pollHw() {
@@ -1203,7 +1212,7 @@ function pollHw() {
       hwJob = { ...hwJob, ...j };
       if (j.status !== before) { toastForJob(hwJob); if (j.status === "done") bumpBadge(2); }
     } catch (e) { /* network hiccup: try again next tick */ }
-    renderHwJob(); renderRunStep(); pollHw();
+    renderHwJob(); renderIbm(); pollHw();
   }, hwJob.status === "connecting" ? 1500 : 4000);
 }
 
@@ -1222,18 +1231,23 @@ function renderHwJob() {
   if (!j) return;
   const order = ["connecting", "queued", "running", "done"];
   const at = order.indexOf(j.status);
-  $("#hwLiveTitle").textContent = j.backend ? `Your run on ${j.backend}` : "Your run";
   $("#hwLiveState").innerHTML = `<span class="st ${j.status === "error" ? "error" : ""}">${esc(j.message || j.status)}</span>`
     + (j.status === "error" ? "" : `<span class="steps-inline">${order.map((k, i) => (i === at ? `<b>${k}</b>` : k)).join(" → ")}</span>`);
-  if (j.status === "done" && j.counts) {
-    const plans = Object.keys(j.counts).sort((x, y) => j.counts[y] - j.counts[x]);
-    const best = plans[0];
-    $("#hwLiveMetrics").innerHTML = [["Success rate", pct(j.success_rate), `valid plans ${j.valid.join(", ")}`],
-      ["Most frequent", best, j.valid.includes(best) ? "a valid plan" : "not a valid plan"],
-      ["Shots", j.shots, j.depth ? `depth ${j.depth} after compiling` : ""]]
-      .map(([k, v, t]) => `<div class="metric"><div class="k">${k}</div><div class="v">${esc(v)}</div><div class="s">${esc(t)}</div></div>`).join("");
-    hbars($("#hwLiveCounts"), j.counts, j.valid, plans, j.shots);
-  } else { $("#hwLiveMetrics").innerHTML = ""; $("#hwLiveCounts").innerHTML = ""; }
+  const done = j.status === "done" && j.counts;
+  $("#hwCompare").hidden = !done;
+  if (!done) return;
+  // the simulator result from when the job was sent, next to the chip's counts, in the same plan order
+  const sim = j.sim || { counts: {}, valid: j.valid, shots: 0, success_rate: 0 };
+  const all = [...new Set([...Object.keys(sim.counts), ...Object.keys(j.counts)])];
+  const plans = all.sort((x, y) => (j.valid.includes(y) - j.valid.includes(x)) || ((j.counts[y] || 0) - (j.counts[x] || 0)) || x.localeCompare(y));
+  hbars($("#hwSimCounts"), sim.counts, j.valid, plans, sim.shots);
+  hbars($("#hwLiveCounts"), j.counts, j.valid, plans, j.shots);
+  const secs = j.finished && j.submitted ? Math.round(j.finished - j.submitted) : null;
+  const took = secs === null ? "" : secs >= 60 ? `${Math.floor(secs / 60)} min ${secs % 60} s` : `${secs} s`;
+  const when = j.finished ? new Date(j.finished * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+  $("#hwChipTitle").textContent = `Real chip · ${j.backend || "IBM"}`;
+  $("#hwSimSum").innerHTML = `Success rate <b>${pct(sim.success_rate)}</b> · ${sim.shots} shots · noise-free`;
+  $("#hwChipSum").innerHTML = `Success rate <b>${pct(j.success_rate)}</b> · ${j.shots} shots · ${esc(j.backend || "")}${took ? ` · took ${took}` : ""}${when ? ` · finished ${when}` : ""}`;
 }
 
 // ---------------------------------------------------------------- saved results
@@ -1621,7 +1635,7 @@ function wire() {
       document.querySelector(`[data-drag="${i + d}"]`)?.focus();
     }
   });
-  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { if (DRAG.on) dragEnd(null, true); closeAsk(); closeDrawer(); setPick(null); } });
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { if (DRAG.on) dragEnd(null, true); closeAsk(); closeDrawer(); setPick(null); if (IBM.confirm) { IBM.confirm = null; renderIbm(); } } });
   document.addEventListener("pointerdown", (ev) => { if (!ev.target.closest("#ask")) closeAsk(); });
   $("#forget").addEventListener("click", () => {
     MEM = { courses: [], lecturer: [], group: [], room: [] };
@@ -1704,8 +1718,14 @@ function wire() {
   const setMode = (mode) => { loadDefaults(mode); solve(mode === "custom" ? "Started a custom timetable" : "Back to our example"); };
   $("#modeExample").addEventListener("click", () => setMode("example"));
   $("#modeCustom").addEventListener("click", () => setMode("custom"));
-  $("#hwToggle").addEventListener("change", async (ev) => { S.hw = ev.target.checked; renderRunStep(); if (S.hw) { await hwAvailability(); renderRunStep(); } });
   $("#runBtn").addEventListener("click", runNow);
+  for (const id of ["ibmCircuit", "ibmAnalysis"]) {
+    document.getElementById(id).addEventListener("click", (ev) => {
+      if (ev.target.closest("[data-ibm-run]")) { IBM.confirm = id; renderIbm(); document.querySelector(`#${id} [data-ibm-yes]`)?.focus(); }
+      else if (ev.target.closest("[data-ibm-yes]")) runHardware();
+      else if (ev.target.closest("[data-ibm-no]")) { IBM.confirm = null; renderIbm(); document.querySelector(`#${id} [data-ibm-run]`)?.focus(); }
+    });
+  }
 }
 
 function blankCourses(n) {
@@ -1761,6 +1781,7 @@ async function start() {
     runSolve();
   }
   renderRunStep();
+  hwAvailability().then(renderIbm);                  // can this server reach IBM? (never shows the token)
 }
 
 start();

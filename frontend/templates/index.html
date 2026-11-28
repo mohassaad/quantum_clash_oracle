@@ -63,7 +63,10 @@
 <!-- ============================ TAB 2: CIRCUIT ============================ -->
 <section class="band panel" id="panel-circuit" role="tabpanel" aria-labelledby="tab-circuit" tabindex="-1" hidden>
   <div class="wrap">
-    <h2>The oracle</h2>
+    <div class="panel-head ibm-head">
+      <h2>The oracle</h2>
+      <div class="ibm" id="ibmCircuit"></div>
+    </div>
     <div class="two">
       <div class="card">
         <h3>What the oracle checks</h3>
@@ -151,8 +154,6 @@
       <div class="block">
           <h3><span class="n">04</span>Run</h3>
           <p class="hint">The simulator re-runs on its own after every edit. Press Run to run now, or to send the problem to a real chip.</p>
-          <label class="check"><input type="checkbox" id="hwToggle"> Run on a real quantum computer (IBM)</label>
-          <p class="hint hwnote" id="hwNote" hidden></p>
           <div class="runrow">
             <button class="btn primary" id="runBtn" type="button">Run on the simulator</button>
             <span class="hint" id="runInfo"></span>
@@ -188,12 +189,16 @@
       </div>
     </div>
 
-    <h2>On a real quantum computer</h2>
+    <div class="panel-head ibm-head" id="realChip">
+      <h2>On a real quantum computer</h2>
+      <div class="ibm" id="ibmAnalysis"></div>
+    </div>
     <div class="hwlive" id="hwLive" hidden>
-      <h3 id="hwLiveTitle">Your run</h3>
       <p class="jobstate" id="hwLiveState" aria-live="polite"></p>
-      <div class="metrics small" id="hwLiveMetrics"></div>
-      <div id="hwLiveCounts" class="hbars"></div>
+      <div class="two hwcompare" id="hwCompare" hidden>
+        <div><h3>Simulator</h3><p class="hwsum" id="hwSimSum"></p><div id="hwSimCounts" class="hbars"></div></div>
+        <div><h3 id="hwChipTitle">IBM chip</h3><p class="hwsum" id="hwChipSum"></p><div id="hwLiveCounts" class="hbars"></div></div>
+      </div>
     </div>
     <p class="lede">Saved results from <code>results/</code> for the project's own problem. They don't change with your edits.</p>
     <div class="two">
