@@ -389,6 +389,9 @@ function renderBadges(bumped) {
     const el = document.querySelector(`.tb-badge[data-badge="${i}"]`), n = BADGE[i];
     el.textContent = n > 9 ? "9+" : String(n || 1);
     el.hidden = !n;
+    const rowBadge = document.querySelector(`[data-rowbadge="${i}"]`);           // desktop: at the end of the row
+    rowBadge.textContent = el.textContent;
+    rowBadge.hidden = !n;
     document.querySelector(`[data-new="${i}"]`).textContent = n ? `, ${n} new` : "";
     if (i === bumped && n) { el.classList.remove("bump"); requestAnimationFrame(() => el.classList.add("bump")); }
   }
