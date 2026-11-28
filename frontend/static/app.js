@@ -1544,8 +1544,9 @@ function initTabs(onChange) {
     measure();
     if (PHONE.matches) { TAB.x = -1; moveTo(TAB.idx, false); }
     list.setAttribute("aria-orientation", PHONE.matches ? "horizontal" : "vertical");
-    const sw = $("#themeToggle");
-    if (PHONE.matches) $(".headbar").appendChild(sw); else $("#sideFoot").appendChild(sw);
+    const sw = $("#themeToggle"), brand = $(".brand");
+    if (PHONE.matches) { $(".headbar").appendChild(sw); $(".headbar").prepend(brand); }
+    else { $("#sideFoot").appendChild(sw); $("#sideTop").prepend(brand); }    // desktop: logo and title in the sidebar
   };
   PHONE.addEventListener("change", layout);
   layout();

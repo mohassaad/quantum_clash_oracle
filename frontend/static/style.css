@@ -522,17 +522,21 @@ html{scroll-padding-bottom:var(--reserve)}
 
 /* ======================================================================
    Desktop (900 px and wider): a fixed sidebar on the left instead of the pill.
-   Icon + label rows, the selected row highlighted, the theme switch at the bottom.
-   1280 px and wider: full sidebar; 900-1279 px: a narrow rail (icon above a small label).
+   The logo and title at the top, the tabs in the middle, the theme switch at the bottom.
    The liquid-glass pill and its lens stay for phone-size screens only.
    ====================================================================== */
-.tb-foot{display:none}
+.tb-foot,.tb-top{display:none}
 @media (min-width:900px){
-  :root{--side-w:232px;--reserve:28px;--row-h:46px}
+  :root{--side-w:240px;--reserve:28px;--row-h:46px}
   body{padding-left:var(--side-w)}
-  .tabbar{inset:0 auto 0 0;margin:0;width:var(--side-w);height:auto;display:flex;flex-direction:column;padding:16px 12px 14px;
+  .tabbar{inset:0 auto 0 0;margin:0;width:var(--side-w);height:auto;display:flex;flex-direction:column;padding:18px 14px 16px;
     background:var(--bg);border-right:1px solid var(--line);touch-action:auto;user-select:auto;-webkit-user-select:auto}
   .tb-glass,.tb-lens-pos{display:none}
+  .tb-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px 16px;border-bottom:1px solid var(--line)}
+  .tb-top .brand{gap:10px;flex:1 1 auto;min-width:0}
+  .tb-top .brand .logo{width:40px}
+  .tb-top .brand h1{font-size:20px;line-height:1.12}
+  .head .headbar{justify-content:flex-start}
   .tb-tabs{position:static;display:flex;flex-direction:column;gap:2px;padding:0}
   .tb-tab{flex:none;flex-direction:row;justify-content:flex-start;gap:22px;height:var(--row-h);padding:0 14px;border-radius:10px;
     font:500 14.5px/1 var(--sans);letter-spacing:0;color:var(--ink)}
@@ -546,14 +550,6 @@ html{scroll-padding-bottom:var(--reserve)}
   .tb-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:auto;padding:14px 8px 4px 14px;border-top:1px solid var(--line)}
   .tb-foot-label{font-size:13px;color:var(--mute)}
   .toast{left:calc(50% + var(--side-w) / 2);bottom:calc(18px + env(safe-area-inset-bottom))}
-}
-@media (min-width:900px) and (max-width:1279px){
-  :root{--side-w:80px;--row-h:64px}
-  .tabbar{padding:12px 6px}
-  .tb-tab{flex-direction:column;justify-content:center;gap:5px;padding:0;font-size:11px}
-  .tb-badge{top:calc(12px + var(--i) * (var(--row-h) + 2px) + 8px);left:42px}
-  .tb-foot{flex-direction:column;padding:12px 0 4px;align-items:center}
-  .tb-foot-label{display:none}
 }
 
 /* the circuit fits the panel width by default (SVG, so it stays sharp) */
