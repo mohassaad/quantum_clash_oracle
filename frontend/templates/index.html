@@ -50,16 +50,13 @@
       <button class="add" id="addCourse" type="button">+ Add course</button>
       <span class="hint pickhint" id="pickHint" aria-live="polite">Drag a course onto a cell, or click its name and then a cell.</span>
     </div>
-    <div class="card tt-card">
-          <div class="tt-top">
-            <h3>Timetable</h3>
-            <label class="field inline"><span>Whose week</span><select id="view"></select></label>
-          </div>
-          <div class="showing" id="showing"></div>
-          <div class="plans" id="plans"></div>
-          <div id="timetable"></div>
-          <div class="legend" id="legend"></div>
-        </div>
+    <div class="tt-card">
+      <div class="ttbar">
+        <div class="plans" id="plans"></div>
+        <label class="field inline view"><span>View</span><select id="view"></select></label>
+      </div>
+      <div id="timetable" class="ttgrid"></div>
+    </div>
   </div>
 </section>
 

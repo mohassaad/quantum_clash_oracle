@@ -861,7 +861,7 @@ function renderPlanSwitcher(plan, clashes, entries) {
   const order = planOrder(), at = order.indexOf(plan);
   const label = (p) => {
     const c = (R.plans[p] || []).length, shots = R.counts[p] ? ` · ${R.counts[p]} shots` : "";
-    return `${p} · ${R.valid.includes(p) ? "valid" : c ? `${c} clash${c === 1 ? "" : "es"}` : "breaks a preference"}${p === R.answer ? " · Grover's answer" : ""}${shots}`;
+    return `${p} · ${R.valid.includes(p) ? "valid" : c ? `${c} clash${c === 1 ? "" : "es"}` : "breaks a preference"}${p === R.answer ? " · answer" : ""}${shots}`;
   };
   const nValid = R.valid.length;
   $("#plans").innerHTML = `
@@ -873,10 +873,11 @@ function renderPlanSwitcher(plan, clashes, entries) {
       </select>
       <button type="button" class="btn icon" data-step="1" aria-label="Next plan" ${at >= order.length - 1 ? "disabled" : ""}>›</button>
       <span class="hint pos">${at + 1} of ${order.length}</span>
-    </div>
-    <p class="planclash ${clashes.length ? "bad" : ""}">${clashes.length
-      ? `${clashes.length} clash${clashes.length === 1 ? "" : "es"}: ` + clashes.map(([a, b, why]) => `<b>${esc(entries[a].short)}</b>–<b>${esc(entries[b].short)}</b> (${esc(why.join(", "))})`).join("; ")
-      : R.valid.includes(plan) ? "No clashes, and every preference is met." : "No clashes, but a preference is not met."}</p>`;
+      <span class="planclash ${clashes.length ? "bad" : ""}" title="${esc(clashes.map(([a, b, why]) => `${entries[a].short}–${entries[b].short}: ${why.join(", ")}`).join("\n"))}">${clashes.length
+        ? `${clashes.length} clash${clashes.length === 1 ? "" : "es"}: ` + clashes.map(([a, b]) => `<b>${esc(entries[a].short)}</b>–<b>${esc(entries[b].short)}</b>`).join(", ")
+        : R.valid.includes(plan) ? "No clashes" : "No clashes · a preference is not met"}</span>
+      ${S.shown && S.shown !== R.answer && R.answer ? `<button type="button" class="link" data-back>Back to Grover's answer</button>` : ""}
+    </div>`;
   $("#planSel").value = plan;
 }
 
@@ -891,15 +892,6 @@ function renderTimetable() {
   const entries = entriesFor(plan);
   const names = R.courses.map((c) => c.short);
 
-  // banner
-  let msg;
-  if (S.shown && S.shown !== R.answer) msg = `Showing plan <b>${plan}</b>, which is not Grover's answer. <button class="link" id="backToAnswer" type="button">Back to the answer</button>`;
-  else if (R.answer) msg = `Showing Grover's answer <b>${plan}</b>.`;
-  else if (!R.valid.length) msg = `No plan obeys every rule. Showing <b>${plan}</b> so you can see the clashes.`;
-  else msg = `Showing <b>${plan}</b>.`;
-  msg += ` Bit 0 = ${esc(slotName(R.options[0]))}, bit 1 = ${esc(slotName(R.options[1]))}.`;
-  $("#showing").innerHTML = msg;
-  $("#backToAnswer")?.addEventListener("click", () => { S.shown = null; renderTimetable(); });
   renderPlanSwitcher(plan, clashes, entries);
 
   // filter + cells
@@ -910,12 +902,13 @@ function renderTimetable() {
   const hot = new Set(clashes.flatMap(([a, b]) => (visible(entries[a]) || visible(entries[b]) ? [entries[a].day + entries[a].slot] : [])));
   const cand = new Set(R.options.map((o) => o[0] + o[1]));
 
+  // one line per class (name and room); details and clash reasons in the tooltip
   const card = ({ e, idx }) => {
     const why = clashes.filter(([a, b]) => a === idx || b === idx)
-      .map(([a, b, r]) => `Clash with ${esc(entries[a === idx ? b : a].short)}: ${esc(r.join(", "))}`);
+      .map(([a, b, r]) => `Clash with ${entries[a === idx ? b : a].short}: ${r.join(", ")}`);
     const style = e.decision ? ` style="--c:${color(e.i)}"` : "";
-    const det = [e.room, e.lecturer, e.group].filter(Boolean).map(esc).join(" · ");
-    return `<div class="class${e.decision ? "" : " fx"}${why.length ? " bad" : ""}"${style}><b>${esc(e.name)}</b><i>${det}</i>${why.map((w) => `<div class="why">${w}</div>`).join("")}</div>`;
+    const tip = [e.name, [e.room, e.lecturer, e.group].filter(Boolean).join(" · "), ...why].filter(Boolean).join("\n");
+    return `<div class="class${e.decision ? "" : " fx"}${why.length ? " bad" : ""}"${style} title="${esc(tip)}"><b>${esc(e.name)}</b><i>${esc(e.room || "")}</i></div>`;
   };
   const cell = (d, s) => shown.filter(({ e }) => e.day === d && e.slot === s).map(card).join("");
 
@@ -937,10 +930,6 @@ function renderTimetable() {
   list += shown.length ? "</div>" : `<p class="hint">Nothing scheduled for this view.</p></div>`;
   $("#timetable").innerHTML = grid + list;
   if (PICK) document.querySelectorAll("#timetable td[data-cell]").forEach((td) => { td.tabIndex = 0; });
-
-  $("#legend").innerHTML = R.courses.map((c, i) => `<span><i class="sw" style="--c:${color(i)}"></i>${esc(c.short)}${c.prefer_slot ? ` (prefers ${c.prefer_slot})` : ""}</span>`).join("")
-    + (R.fixed.length ? `<span><i class="sw" style="--c:var(--fixed)"></i>Other classes (sample)</span>` : "")
-    + `<span><i class="sw" style="--c:var(--bad)"></i>Clash</span><span><i class="sw" style="--c:var(--line2)"></i>Candidate slots</span>`;
 }
 
 // ---------------------------------------------------------------- counts
@@ -1605,6 +1594,7 @@ function wire() {
     $(`#plans [data-step="${b.dataset.step}"]`)?.focus();
   });
   $("#plans").addEventListener("change", (ev) => { if (ev.target.id === "planSel") showPlan(ev.target.value); });
+  $("#plans").addEventListener("click", (ev) => { if (ev.target.closest("[data-back]")) { S.shown = null; renderTimetable(); } });
   $("#reset").addEventListener("click", () => { loadDefaults(S.mode); solve(S.mode === "custom" ? "Started a new custom timetable" : "Reset to the example"); });
   const setMode = (mode) => { loadDefaults(mode); solve(mode === "custom" ? "Started a custom timetable" : "Back to our example"); };
   $("#modeExample").addEventListener("click", () => setMode("example"));
@@ -1648,6 +1638,10 @@ async function start() {
   loadMem();
   wire();
   initTheme();
+  // the timetable tab is sized to the window minus the header (no page scroll on desktop)
+  const setHead = () => document.documentElement.style.setProperty("--head-h", `${$("header").offsetHeight}px`);
+  new ResizeObserver(setHead).observe($("header"));
+  setHead();
   initTabs(renderTab);
   loadDefaults();
   if (reduceMotion.matches) document.querySelector("svg.logo")?.pauseAnimations?.();   // electrons stay still
