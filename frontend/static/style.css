@@ -738,13 +738,18 @@ html[data-theme=dark] .class.tile{background:color-mix(in srgb,var(--c) 12%,var(
 .ttkey{margin:10px 0 0;font-size:12.5px}
 
 svg.threads{position:absolute;left:0;top:0;z-index:2;pointer-events:none;overflow:visible;animation:threads-in .45s var(--ease)}
-.thread path{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-dasharray:5 5;opacity:.5;transition:opacity .2s var(--ease),stroke-width .2s var(--ease)}
-.thread text{font:500 11px var(--mono);fill:var(--ink2);text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;opacity:0;transition:opacity .2s var(--ease)}
+.thread path{fill:none;stroke:var(--tc,var(--accent));stroke-width:1.6;stroke-dasharray:5 5;opacity:.5;transition:opacity .2s var(--ease),stroke-width .2s var(--ease),stroke .2s var(--ease)}
 .thread.bad path{stroke:var(--bad);stroke-dasharray:none;stroke-width:2.2;opacity:.95}
-.thread.bad text{fill:var(--bad);text-anchor:start;opacity:1}
-.thread.lit path{opacity:1;stroke-width:2.4}
-.thread.lit text{opacity:1}
+.thread.lit path{opacity:1;stroke-width:2.6}
+/* the tag sits on its own line: a pill in the page colour, outlined and lettered in the line's colour */
+.thread.tag{opacity:0;transition:opacity .2s var(--ease)}
+.thread.tag rect{fill:var(--bg);stroke:var(--tc,var(--accent));stroke-width:1.5}
+.thread.tag text{font:500 11px var(--mono);fill:var(--tc,var(--ink2));text-anchor:middle}
+.thread.tag.lit,.thread.tag.bad{opacity:1}
+.thread.tag.bad rect{stroke:var(--bad)}
+.thread.tag.bad text{fill:var(--bad)}
 .tt-grid.focus .thread:not(.lit){opacity:.12}
+.tt-grid.focus .thread.tag:not(.lit){opacity:0}
 .tt-grid.focus .class:not(.rel){opacity:.3}
 @keyframes threads-in{from{opacity:0}}
 
@@ -755,5 +760,5 @@ svg.threads{position:absolute;left:0;top:0;z-index:2;pointer-events:none;overflo
 .class.tile.ghost{z-index:3;margin:0;pointer-events:none;animation:ghost-out 1.1s var(--ease) var(--d,0ms) both}
 @keyframes ghost-out{0%{transform:translate(var(--gx),var(--gy)) scale(.97);opacity:.45;filter:blur(2px)}45%{transform:none;opacity:.4;filter:blur(0)}100%{transform:scale(.94);opacity:0;filter:blur(3px)}}
 @media (prefers-reduced-motion:reduce){svg.threads,.class.tile.collapse-in,.class.tile.ghost{animation:none}}
-.thread.side text{text-anchor:start}
 @media (max-width:640px){.ttkey{display:none}}
+html[data-theme=dark] .week td.stage.hot{background:var(--bad-soft);box-shadow:inset 0 0 0 1.5px var(--bad),inset 0 0 26px color-mix(in srgb,var(--bad) 14%,transparent)}
