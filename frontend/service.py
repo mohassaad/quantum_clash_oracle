@@ -3,7 +3,7 @@ service.py  --  everything the web API does, as plain functions (testable withou
 =========================================================================================
   parse_problem(data)   check the JSON the browser sends and turn it into a clean problem
   solve_problem(p)      rules + Grover run + timetable clashes for every plan + curve
-  circuit_png(p)        Qiskit's drawing of one Grover round, as PNG bytes
+  circuit_png(p)        Qiskit's drawing of the full Grover circuit, as PNG bytes
   saved_results(dir)    the files in results/ (real IBM run, noise sweep, ledger, cost)
   hardware_run(p, n)    submit the problem to a real IBM chip (async, see hardware_jobs.py)
 """
@@ -189,8 +189,20 @@ def solve_problem(p):
     }
 
 
+def circuit_rounds(p):
+    """Rounds the full circuit is drawn with: the user's choice, else the best number (1 if no plan is valid)."""
+    from backend.grover import optimal_rounds
+
+    n = len(p["courses"])
+    pairs = _on_pairs(active_rules(p))
+    if p["rounds"] is not None:
+        return p["rounds"]
+    valid, _ = classical_valid_plans(pairs, prefer_0=p["prefs"], n_decision=n)
+    return optimal_rounds(len(valid), 2 ** n) if valid else 1
+
+
 def circuit_png(p):
-    """One Grover round with barriers, drawn by Qiskit (matplotlib), as PNG bytes."""
+    """The full Grover circuit (H, rounds x (oracle + diffuser), measure), drawn by Qiskit, as PNG bytes."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -203,11 +215,13 @@ def circuit_png(p):
         api.check_size(n, pairs, p["prefs"])
     except ValueError as e:
         raise ProblemError(str(e))
+    rounds = circuit_rounds(p)
     with api.QISKIT_LOCK:
-        qc = api.build(n, pairs, p["prefs"], 1, measure=True, barriers=True)
+        qc = api.build(n, pairs, p["prefs"], rounds, measure=True, barriers=True)
         fig = qc.draw("mpl", fold=-1, style="bw")
         buf = io.BytesIO()
-        fig.savefig(buf, format="png", dpi=110, bbox_inches="tight", facecolor=fig.get_facecolor())
+        dpi = 90 if qc.size() < 400 else 60
+        fig.savefig(buf, format="png", dpi=dpi, bbox_inches="tight", transparent=True)
         plt.close(fig)
     return buf.getvalue()
 
