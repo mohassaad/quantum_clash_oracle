@@ -317,3 +317,12 @@ table.data{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-num
 .seg.pref{display:grid;grid-template-columns:repeat(3,1fr);width:100%}
 .seg.pref button{padding:4px 6px;min-height:30px;font-size:12.5px;white-space:nowrap}
 .course-foot{align-items:flex-end}
+
+/* plan switcher */
+.switcher{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.switcher select{font-family:var(--mono);font-size:13px;max-width:100%}
+.btn.icon{width:34px;padding:0;font-size:20px;line-height:1}
+.switcher .pos{margin:0 0 0 6px;font-family:var(--mono)}
+.planclash{font-size:13.5px;color:var(--ink2);margin:8px 0 0}
+.planclash.bad{color:var(--bad)}
+.planclash b{font-family:var(--mono);font-weight:500}
