@@ -40,9 +40,11 @@ def draw_png(spec):
     with api.QISKIT_LOCK:            # uncontended in the worker; matters when drawing in-process
         qc = api.build(spec["n"], [tuple(p) for p in spec["pairs"]], spec["prefs"], spec["rounds"],
                        measure=True, barriers=True, prefs_b=spec["prefs_b"])
-        fig = qc.draw("mpl", fold=-1, style="bw")
+        style = spec.get("style", "iqp-dark")       # the original coloured gates: red H, blue CNOT/X, pink MCZ
+        fig = qc.draw("mpl", fold=-1, style=style)
         buf = io.BytesIO()
-        fig.savefig(buf, format="png", dpi=90 if qc.size() < 400 else 60, bbox_inches="tight", transparent=True)
+        fig.savefig(buf, format="png", dpi=110 if qc.size() < 300 else 70, bbox_inches="tight",
+                    facecolor=spec.get("bg") or fig.get_facecolor())
         plt.close(fig)
     return buf.getvalue()
 
