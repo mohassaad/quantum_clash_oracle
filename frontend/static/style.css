@@ -61,7 +61,7 @@ header,main,footer{position:relative;z-index:1}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;background:var(--bg)}
-body{margin:0;color:var(--ink);background:var(--bg);font:15px/1.55 var(--sans);overflow-x:clip;min-height:100vh;padding-bottom:calc(132px + env(safe-area-inset-bottom))}
+body{margin:0;color:var(--ink);background:var(--bg);font:15px/1.55 var(--sans);overflow-x:clip;min-height:100vh}
 code{font-family:var(--mono);font-size:.88em}
 ::selection{background:var(--accent-soft)}
 .band{padding:clamp(24px,3.4vw,48px) max(4vw,16px)}
@@ -494,3 +494,8 @@ html.vt-theme::view-transition-new(shot-noise),html.vt-theme::view-transition-ol
 .pickhint{margin:0}
 .ttview.picking td[data-cell]{cursor:copy}
 .ttview.picking td[data-cell]:hover,.ttview.picking td[data-cell]:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+
+/* space for the floating tab bar: every tab ends above it, and focus never scrolls under it */
+:root{--reserve:calc(118px + env(safe-area-inset-bottom))}
+.panel{padding-bottom:var(--reserve)}
+html{scroll-padding-bottom:var(--reserve)}
