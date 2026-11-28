@@ -1,0 +1,520 @@
+// GUC Clash Oracle -- page logic. All solving happens on the server (/api/solve -> backend/ Qiskit).
+{
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pct = (x) => (100 * x).toFixed(1) + "%";
+const key = (p) => p[0] + "-" + p[1];
+const FIELDS = ["name", "short", "lecturer", "group", "room"];
+
+let D = null;                 // defaults from the server (days, slots, limits, colours)
+let R = null, prevR = null;   // latest and previous solve results
+let reqId = 0, circId = 0, timer = null, circTimer = null, circUrl = null, editNote = "";
+const S = { courses: [], options: [], disabled: [], extra: [], autoRounds: true, rounds: 2,
+            shots: 1024, seed: 7, showFixed: true, view: "all", shown: null };
+
+// ---------------------------------------------------------------- helpers
+const short = (c) => (c.short || "").trim() || (c.name || "").split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 6).toUpperCase() || "?";
+const color = (i) => D.colors[i % D.colors.length];
+const slotName = (o) => `${o[0]} · Slot ${o[1]}`;
+const slotTime = (s) => D.slots[s - 1].time;
+
+function payload() {
+  return {
+    courses: S.courses.map((c) => Object.fromEntries(FIELDS.map((f) => [f, c[f] || ""]))),
+    options: S.options,
+    prefs: S.courses.map((c, i) => (c.prefer ? i : -1)).filter((i) => i >= 0),
+    disabled: S.disabled, extra: S.extra,
+    rounds: S.autoRounds ? null : S.rounds, shots: S.shots, seed: S.seed, show_fixed: S.showFixed,
+  };
+}
+
+async function post(url, body) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) {
+    let msg = `Server error ${r.status}`;
+    try { msg = (await r.json()).error || msg; } catch (e) { /* not JSON */ }
+    throw new Error(msg);
+  }
+  return r;
+}
+
+// ---------------------------------------------------------------- solving
+function solve(note) {
+  if (note) editNote = note;
+  clearTimeout(timer);
+  setStatus("busy", "Updating…");
+  timer = setTimeout(runSolve, 250);
+}
+
+async function runSolve() {
+  const id = ++reqId;
+  const t0 = performance.now();
+  try {
+    const data = await (await post("/api/solve", payload())).json();
+    if (id !== reqId) return;                      // a newer edit is already on its way
+    prevR = R; R = data; S.shown = null;
+    $("#error").hidden = true;
+    $("#result").classList.remove("stale");
+    renderResult();
+    const on = R.rules.filter((r) => r.on).length;
+    setStatus("ok", `Up to date · ${R.courses.length} courses · ${on} rule${on === 1 ? "" : "s"} · ${R.prefs.length} preference${R.prefs.length === 1 ? "" : "s"} · ${R.qubits} qubits · ${((performance.now() - t0) / 1000).toFixed(2)} s`);
+    scheduleCircuit();
+  } catch (e) {
+    if (id !== reqId) return;
+    $("#error").hidden = false;
+    $("#error").textContent = e.message;
+    $("#result").classList.add("stale");
+    setStatus("err", "Not updated: fix the problem shown below");
+  }
+}
+
+function setStatus(kind, text) {
+  $("#status").className = "status " + (kind === "busy" ? "busy" : kind === "err" ? "err" : "");
+  $("#statusText").textContent = text;
+}
+
+// ---------------------------------------------------------------- problem panel
+function renderCourses() {
+  const prefLabel = S.options.length ? slotName(S.options[0]) : "slot A";
+  $("#courses").innerHTML = S.courses.map((c, i) => `
+    <div class="course" style="--c:${color(i)}">
+      <div class="course-top">
+        <input type="text" class="name" data-i="${i}" data-f="name" value="${esc(c.name)}" aria-label="Course name" maxlength="60">
+        <input type="text" class="short" data-i="${i}" data-f="short" value="${esc(c.short)}" aria-label="Short name" placeholder="Short" maxlength="12">
+      </div>
+      <div class="course-grid">
+        ${["lecturer", "group", "room"].map((f) => `<label><span class="mini">${f[0].toUpperCase() + f.slice(1)}</span>
+          <input type="text" data-i="${i}" data-f="${f}" value="${esc(c[f])}" maxlength="60"></label>`).join("")}
+      </div>
+      <div class="course-foot">
+        <label class="check"><input type="checkbox" data-pref="${i}" ${c.prefer ? "checked" : ""}> Prefers slot A (${esc(prefLabel)})</label>
+        <button type="button" class="remove" data-del="${i}" ${S.courses.length <= D.limits.min_courses ? "disabled" : ""}>Remove</button>
+      </div>
+    </div>`).join("");
+  $("#addCourse").disabled = S.courses.length >= D.limits.max_courses;
+  $("#addCourse").textContent = S.courses.length >= D.limits.max_courses ? `Maximum ${D.limits.max_courses} courses` : "+ Add a course";
+  renderRulePickers();
+}
+
+function renderRulePickers() {
+  const opts = S.courses.map((c, i) => `<option value="${i}">${esc(short(c))}</option>`).join("");
+  const a = $("#ruleA").value, b = $("#ruleB").value;
+  $("#ruleA").innerHTML = opts; $("#ruleB").innerHTML = opts;
+  $("#ruleA").value = a && +a < S.courses.length ? a : "0";
+  $("#ruleB").value = b && +b < S.courses.length ? b : "1";
+}
+
+function renderRules() {
+  if (!R) return;
+  const names = S.courses.map(short);
+  $("#rules").innerHTML = R.rules.length ? R.rules.map((r) => {
+    const [a, b] = r.pair;
+    const label = `${esc(names[a] ?? "?")} ≠ ${esc(names[b] ?? "?")}`;
+    return `<button type="button" class="rule ${r.on ? "on" : "off"}" data-rule="${key(r.pair)}" data-src="${r.source}"
+      aria-pressed="${r.on}" title="${r.source === "custom" ? "Click to delete this rule" : "Click to switch this rule " + (r.on ? "off" : "on")}">
+      <b>${label}</b><small>${esc(r.reasons.join(", "))}${r.source === "custom" ? " · click to delete" : r.on ? "" : " · switched off"}</small></button>`;
+  }).join("") : `<span class="empty">No two courses share a lecturer, group or room, so nothing clashes yet. Add a rule below.</span>`;
+}
+
+function removeCourse(i) {
+  const remap = (list) => list.filter((p) => !p.includes(i)).map((p) => p.map((x) => (x > i ? x - 1 : x)));
+  S.courses.splice(i, 1);
+  S.disabled = remap(S.disabled);
+  S.extra = remap(S.extra);
+  renderCourses();
+  solve("Removed a course");
+}
+
+// ---------------------------------------------------------------- result
+function renderResult() {
+  renderAnswer();
+  renderChanges();
+  renderMetrics();
+  $("#tips").innerHTML = R.suggestions.map((t) => `<div class="tip ${t.level}">${esc(t.text)}</div>`).join("");
+  renderRules();
+  renderViews();
+  renderTimetable();
+  renderCounts();
+  renderCurve();
+}
+
+function renderAnswer() {
+  const bits = R.answer;
+  $("#bits").innerHTML = bits ? [...bits].map((b, i) => `<span style="--c:${color(i)}">${b}</span>`).join("") : "—";
+  const pill = $("#pill");
+  if (R.answer && R.answer_valid) { pill.textContent = `Valid timetable · found in ${pct(R.counts[R.answer] / R.shots)} of shots`; pill.style.setProperty("--p", "var(--good)"); }
+  else if (R.answer) { pill.textContent = "Most frequent plan is not valid"; pill.style.setProperty("--p", "var(--bad)"); }
+  else if (!R.valid.length) { pill.textContent = "No valid timetable exists"; pill.style.setProperty("--p", "var(--bad)"); }
+  else { pill.textContent = "Every plan works: nothing to search"; pill.style.setProperty("--p", "var(--mute)"); }
+  flash($("#answer"));
+}
+
+function flash(el) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
+
+function summary(r) {
+  return {
+    "Grover's answer": r.answer || "none",
+    "Valid plans": `${r.valid.length} of ${r.n_states}` + (r.valid.length && r.valid.length <= 4 ? ` (${r.valid.join(", ")})` : ""),
+    "Active rules": r.rules.filter((x) => x.on).length,
+    "Preferences": r.prefs.length,
+    "Qubits": r.qubits,
+    "Rounds": r.rounds,
+    "Success rate": r.counts && Object.keys(r.counts).length ? pct(r.success_rate) : "—",
+  };
+}
+
+function renderChanges() {
+  const box = $("#changes");
+  if (!prevR) { box.hidden = true; return; }
+  const a = summary(prevR), b = summary(R);
+  const diff = Object.keys(b).filter((k) => String(a[k]) !== String(b[k]));
+  const what = editNote ? `<b>${esc(editNote)}.</b> ` : "";
+  editNote = "";
+  if (!diff.length) {
+    box.innerHTML = `${what}The result is the same as before: this edit doesn't change which plans are valid, so Grover finds the same answer.`;
+  } else {
+    box.innerHTML = `${what}What changed:<ul>${diff.map((k) => `<li>${esc(k)}: ${esc(a[k])} → <b>${esc(b[k])}</b></li>`).join("")}</ul>`;
+  }
+  box.hidden = false;
+  flash(box);
+}
+
+function renderMetrics() {
+  const ran = Object.keys(R.counts).length > 0;
+  const m = [
+    ["Success rate", ran ? pct(R.success_rate) : "—", ran ? `theory ${pct(R.theory)}` : "Grover did not run"],
+    ["Valid plans", `${R.valid.length} of ${R.n_states}`, `random guess ${pct(R.random_guess)}`],
+    ["Oracle calls", ran ? R.rounds : "—", ran ? `${R.best_rounds} is best · brute force checks ${R.classical_checks}` : `brute force checks ${R.classical_checks}`],
+    ["Qubits", R.qubits, `${R.courses.length} courses + ${R.rules.filter((r) => r.on).length} checkers`],
+  ];
+  $("#metrics").innerHTML = m.map(([k, v, s]) => `<div class="metric"><div class="k">${k}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join("");
+  flash($("#metrics"));
+}
+
+// ---------------------------------------------------------------- timetable
+function entriesFor(plan) {
+  const out = R.courses.map((c, i) => ({ ...c, day: R.options[+plan[i]][0], slot: R.options[+plan[i]][1], decision: true, i }));
+  return out.concat(R.fixed.map((f) => ({ ...f, short: f.name, decision: false })));
+}
+
+function renderViews() {
+  const all = entriesFor(R.answer || "0".repeat(R.courses.length));
+  const groups = [["group", "Student group"], ["lecturer", "Lecturer"], ["room", "Room"]];
+  let html = `<option value="all">Everyone</option>`;
+  for (const [f, label] of groups) {
+    const vals = [...new Set(all.map((e) => e[f]).filter(Boolean))].sort();
+    html += `<optgroup label="${label}">${vals.map((v) => `<option value="${esc(f + ":" + v)}">${esc(v)}</option>`).join("")}</optgroup>`;
+  }
+  $("#view").innerHTML = html;
+  $("#view").value = [...$("#view").options].some((o) => o.value === S.view) ? S.view : "all";
+  S.view = $("#view").value;
+}
+
+function currentPlan() {
+  if (S.shown) return S.shown;
+  if (R.answer) return R.answer;
+  if (R.valid.length) return R.valid[0];
+  return "0".repeat(R.courses.length);
+}
+
+function renderTimetable() {
+  const plan = currentPlan();
+  const clashes = R.plans[plan] || [];
+  const entries = entriesFor(plan);
+  const names = R.courses.map((c) => c.short);
+
+  // banner
+  let msg;
+  if (S.shown && S.shown !== R.answer) msg = `Showing plan <b>${plan}</b>, which is not Grover's answer. <button class="link" id="backToAnswer" type="button">Back to the answer</button>`;
+  else if (R.answer) msg = `Showing Grover's answer <b>${plan}</b>.`;
+  else if (!R.valid.length) msg = `No plan obeys every rule. Showing <b>${plan}</b> so you can see the clashes.`;
+  else msg = `Showing <b>${plan}</b>.`;
+  msg += ` Bit 0 = ${esc(slotName(R.options[0]))}, bit 1 = ${esc(slotName(R.options[1]))}.`;
+  $("#showing").innerHTML = msg;
+  $("#backToAnswer")?.addEventListener("click", () => { S.shown = null; renderTimetable(); });
+
+  // plan chips: most measured first, then the valid ones, so you can compare
+  const ranked = Object.keys(R.counts).sort((a, b) => R.counts[b] - R.counts[a]);
+  const chips = [...new Set([...ranked.slice(0, 6), ...R.valid.slice(0, 6), ...(R.counts && ranked.length ? [] : Object.keys(R.plans).slice(0, 6))])];
+  $("#plans").innerHTML = `<span class="hint" style="margin:4px 4px 0 0">Compare:</span>` + chips.map((p) => `<button type="button" class="plan ${R.valid.includes(p) ? "ok" : "no"}"
+    data-plan="${p}" aria-pressed="${p === plan}"><b>${p}</b>${R.counts[p] ? ` · ${R.counts[p]}` : ""}</button>`).join("");
+
+  // filter + cells
+  const [vf, ...vrest] = S.view.split(":");
+  const vv = vrest.join(":");
+  const visible = (e) => S.view === "all" || String(e[vf] || "").toLowerCase() === vv.toLowerCase();
+  const shown = entries.map((e, idx) => ({ e, idx })).filter(({ e }) => visible(e));
+  const hot = new Set(clashes.flatMap(([a, b]) => (visible(entries[a]) || visible(entries[b]) ? [entries[a].day + entries[a].slot] : [])));
+  const cand = new Set(R.options.map((o) => o[0] + o[1]));
+
+  const card = ({ e, idx }) => {
+    const why = clashes.filter(([a, b]) => a === idx || b === idx)
+      .map(([a, b, r]) => `Clash with ${esc(entries[a === idx ? b : a].short)}: ${esc(r.join(", "))}`);
+    const style = e.decision ? ` style="--c:${color(e.i)}"` : "";
+    const det = [e.room, e.lecturer, e.group].filter(Boolean).map(esc).join(" · ");
+    return `<div class="class${e.decision ? "" : " fx"}${why.length ? " bad" : ""}"${style}><b>${esc(e.name)}</b><i>${det}</i>${why.map((w) => `<div class="why">${w}</div>`).join("")}</div>`;
+  };
+  const cell = (d, s) => shown.filter(({ e }) => e.day === d && e.slot === s).map(card).join("");
+
+  let grid = `<div class="scroll tt-grid"><table class="week"><thead><tr><th class="t"></th>${D.days.map((d) => `<th>${d}</th>`).join("")}</tr></thead><tbody>`;
+  D.slots.forEach((s, k) => {
+    grid += `<tr><td class="t"><b>${esc(s.label)}</b>${esc(s.time)}</td>`;
+    for (const d of D.days) grid += `<td class="${hot.has(d + (k + 1)) ? "hot" : cand.has(d + (k + 1)) ? "cand" : ""}">${cell(d, k + 1)}</td>`;
+    grid += "</tr>";
+  });
+  grid += "</tbody></table></div>";
+  let list = `<div class="ttlist">`;
+  for (const d of D.days) {
+    const rows = D.slots.map((s, k) => ({ s, html: cell(d, k + 1) })).filter((r) => r.html);
+    if (rows.length) list += `<div class="ttday">${d}</div>` + rows.map((r) => `<div class="slotrow"><div class="t"><b>${esc(r.s.label)}</b>${esc(r.s.time)}</div><div>${r.html}</div></div>`).join("");
+  }
+  list += shown.length ? "</div>" : `<p class="hint">Nothing scheduled for this view.</p></div>`;
+  $("#timetable").innerHTML = grid + list;
+
+  $("#legend").innerHTML = R.courses.map((c, i) => `<span><i class="sw" style="--c:${color(i)}"></i>${esc(c.short)}${c.prefer ? " (prefers A)" : ""}</span>`).join("")
+    + (R.fixed.length ? `<span><i class="sw" style="--c:var(--fixed)"></i>Other classes (sample)</span>` : "")
+    + `<span><i class="sw" style="--c:var(--bad)"></i>Clash</span><span><i class="sw" style="--c:var(--blue);opacity:.3"></i>Candidate slots</span>`;
+}
+
+// ---------------------------------------------------------------- counts
+function hbars(el, counts, valid, plans, total) {
+  const max = Math.max(1, ...plans.map((p) => counts[p] || 0));
+  el.innerHTML = plans.map((p) => {
+    const n = counts[p] || 0;
+    return `<div class="hbar ${valid.includes(p) ? "ok" : ""}" title="${p}: ${n} shots${valid.includes(p) ? " (valid)" : ""}">
+      <span class="lab">${p}</span><span class="track"><span class="fill" style="width:${(100 * n / max).toFixed(1)}%;display:block"></span></span>
+      <span class="num">${n}${total ? ` · ${pct(n / total)}` : ""}</span></div>`;
+  }).join("");
+}
+
+function renderCounts() {
+  const ranked = Object.keys(R.counts).sort((a, b) => R.counts[b] - R.counts[a] || a.localeCompare(b));
+  if (!ranked.length) {
+    $("#countsHint").textContent = "Grover did not run for this problem (see the notes above).";
+    $("#counts").innerHTML = "";
+    return;
+  }
+  const top = ranked.slice(0, 16);
+  $("#countsHint").textContent = `${R.shots} shots on the simulator after ${R.rounds} round${R.rounds === 1 ? "" : "s"}. Green = valid plan.` + (ranked.length > top.length ? ` Showing the ${top.length} most frequent of ${ranked.length}.` : "");
+  hbars($("#counts"), R.counts, R.valid, top, R.shots);
+}
+
+// ---------------------------------------------------------------- charts (SVG at real pixel size)
+const observers = new Map();
+function drawInto(el, fn) {
+  const draw = () => { const W = el.clientWidth, H = el.clientHeight; if (W > 0) el.innerHTML = fn(W, H); };
+  if (observers.has(el)) observers.get(el).disconnect();
+  const ro = new ResizeObserver(draw);
+  ro.observe(el);
+  observers.set(el, ro);
+  draw();
+}
+
+function renderCurve() {
+  const el = $("#curve");
+  if (!R.curve) {
+    el.innerHTML = `<p class="hint" style="padding:20px 0">The curve appears when the problem has at least one rule or preference and a valid plan.</p>`;
+    $("#curveTable").innerHTML = "";
+    return;
+  }
+  const rows = R.curve, M = R.valid.length, N = R.n_states, theta = Math.asin(Math.sqrt(M / N));
+  const kmax = rows[rows.length - 1].k;
+  drawInto(el, (W, H) => {
+    const L = 40, Rm = 14, T = 14, B = 34, x = (k) => L + (k / kmax) * (W - L - Rm), y = (p) => T + (1 - p) * (H - T - B);
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Probability of a valid plan against rounds">`;
+    for (const p of [0, 0.25, 0.5, 0.75, 1]) s += `<line x1="${L}" x2="${W - Rm}" y1="${y(p)}" y2="${y(p)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(p) + 4}" text-anchor="end">${p * 100}%</text>`;
+    const step = W < 420 && kmax > 8 ? 2 : 1;
+    for (let k = 0; k <= kmax; k += step) s += `<text x="${x(k)}" y="${H - 14}" text-anchor="middle">${k}</text>`;
+    s += `<text x="${(L + W - Rm) / 2}" y="${H - 1}" text-anchor="middle">Grover rounds</text>`;
+    s += `<line x1="${L}" x2="${W - Rm}" y1="${y(M / N)}" y2="${y(M / N)}" stroke="var(--warn)" stroke-dasharray="5 4"/>`;
+    let d = "";
+    for (let i = 0; i <= 200; i++) { const k = (i / 200) * kmax; d += (i ? "L" : "M") + x(k).toFixed(1) + "," + y(Math.sin((2 * k + 1) * theta) ** 2).toFixed(1); }
+    s += `<path d="${d}" fill="none" stroke="var(--fixed)" stroke-width="1.5"/>`;
+    s += `<line x1="${x(R.rounds)}" x2="${x(R.rounds)}" y1="${T}" y2="${H - B}" stroke="var(--blue)" stroke-dasharray="3 3"/>`;
+    for (const r of rows) s += `<circle cx="${x(r.k)}" cy="${y(r.p)}" r="${r.k === R.rounds ? 6 : 4}" fill="${r.k === R.rounds ? "var(--blue)" : "var(--ink)"}"/>`;
+    const lx = Math.min(x(R.rounds) + 8, W - 130);
+    s += `<text x="${lx}" y="${T + 12}" style="fill:var(--blue);font-weight:600">your run: ${R.rounds} round${R.rounds === 1 ? "" : "s"}</text>`;
+    return s + "</svg>";
+  });
+  $("#curveTable").innerHTML = `<div class="scroll"><table class="data"><thead><tr><th>Rounds</th><th>P(valid), simulation</th><th>Theory</th></tr></thead><tbody>${rows.map((r) => `<tr${r.k === R.rounds ? ' style="font-weight:700"' : ""}><td>${r.k}${r.k === R.best_rounds ? " (best)" : ""}</td><td>${pct(r.p)}</td><td>${pct(r.theory)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+function scheduleCircuit() {
+  clearTimeout(circTimer);
+  circTimer = setTimeout(loadCircuit, 400);
+}
+
+async function loadCircuit() {
+  const id = ++circId;
+  const box = $("#circuit");
+  if (!R || (!R.rules.some((r) => r.on) && !R.prefs.length)) { box.innerHTML = `<span class="hint">No rules or preferences, so there is no oracle to draw.</span>`; return; }
+  $("#circHint").textContent = "Drawing…";
+  try {
+    const blob = await (await post("/api/circuit", payload())).blob();
+    if (id !== circId) return;
+    if (circUrl) URL.revokeObjectURL(circUrl);
+    circUrl = URL.createObjectURL(blob);
+    box.innerHTML = `<img alt="Quantum circuit for one Grover round" src="${circUrl}">`;
+    $("#circHint").textContent = `Qubits 0–${R.courses.length - 1} are the courses; the rest are rule checkers. Scroll sideways to see it all.`;
+  } catch (e) {
+    if (id !== circId) return;
+    box.innerHTML = `<span class="hint">${esc(e.message)}</span>`;
+    $("#circHint").textContent = "";
+  }
+}
+
+// ---------------------------------------------------------------- saved results
+async function loadResults() {
+  let data;
+  try { data = await (await fetch("/api/results")).json(); } catch (e) { return; }
+  const hw = data.hardware;
+  if (hw) {
+    $("#hwTitle").textContent = `IBM run on ${hw.backend}`;
+    $("#hwMetrics").innerHTML = [["Success rate", pct(hw.success_rate), "random guess 25%"], ["Shots", hw.shots, `circuit depth ${hw.transpiled_depth}`]]
+      .map(([k, v, s]) => `<div class="metric"><div class="k">${k}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join("");
+    const plans = Object.keys(hw.counts).sort((a, b) => hw.counts[b] - hw.counts[a]);
+    hbars($("#hwCounts"), hw.counts, hw.valid, plans, hw.shots);
+    $("#hwHint").textContent = `3 courses (OS, DB, NetLab), 2 rules, 5 qubits, 1 round. Valid plans: ${hw.valid.join(", ")}. Run ${String(hw.timestamp_utc || "").slice(0, 10)}.`;
+  }
+  if (data.noise.length) {
+    const series = [...new Set(data.noise.map((r) => r.circuit))];
+    const ps = [...new Set(data.noise.map((r) => r.p))].sort((a, b) => a - b);
+    const cols = ["var(--good)", "var(--blue)"];
+    drawInto($("#noise"), (W, H) => {
+      const L = 40, Rm = 70, T = 14, B = 34, x = (i) => L + (i / (ps.length - 1)) * (W - L - Rm), y = (p) => T + (1 - p) * (H - T - B);
+      let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Success rate against noise">`;
+      for (const p of [0, 0.5, 1]) s += `<line x1="${L}" x2="${W - Rm}" y1="${y(p)}" y2="${y(p)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(p) + 4}" text-anchor="end">${p * 100}%</text>`;
+      ps.forEach((p, i) => { s += `<text x="${x(i)}" y="${H - 14}" text-anchor="middle">${p}</text>`; });
+      s += `<text x="${(L + W - Rm) / 2}" y="${H - 1}" text-anchor="middle">gate error p (two-qubit gates)</text>`;
+      series.forEach((name, j) => {
+        const pts = ps.map((p, i) => [x(i), y((data.noise.find((r) => r.circuit === name && r.p === p) || {}).success || 0)]);
+        s += `<polyline points="${pts.map((q) => q.join(",")).join(" ")}" fill="none" stroke="${cols[j % 2]}" stroke-width="2.5"/>`;
+        s += pts.map((q) => `<circle cx="${q[0]}" cy="${q[1]}" r="3.5" fill="${cols[j % 2]}"/>`).join("");
+        const last = pts[pts.length - 1];
+        s += `<text x="${last[0] + 8}" y="${last[1] + 4}" style="fill:${cols[j % 2]};font-weight:600">${name.startsWith("5q") ? "5 qubits" : "7 qubits"}</text>`;
+      });
+      return s + "</svg>";
+    });
+  }
+  const table = (rows, cols) => rows.length ? `<table class="data"><thead><tr>${cols.map(([, h]) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${cols.map(([k]) => `<td>${esc(r[k])}</td>`).join("")}</tr>`).join("")}</tbody></table>` : "";
+  $("#ledger").innerHTML = table(data.ledger, [["circuit", "Circuit"], ["qubits", "Qubits"], ["depth", "Depth"], ["cx", "CNOTs"], ["total_gates", "Gates"]]);
+  $("#cost").innerHTML = table(data.cost, [["case", "Case"], ["n_valid", "Valid"], ["classical_checks", "Brute-force checks"], ["oracle_calls", "Oracle calls"], ["theory_success", "Theory success"]]);
+}
+
+// ---------------------------------------------------------------- events
+function wire() {
+  $("#courses").addEventListener("input", (ev) => {
+    const t = ev.target;
+    if (t.dataset.f) {
+      S.courses[+t.dataset.i][t.dataset.f] = t.value;
+      if (t.dataset.f === "name" || t.dataset.f === "short") renderRulePickers();
+      solve(`Edited ${short(S.courses[+t.dataset.i])}`);
+    }
+  });
+  $("#courses").addEventListener("change", (ev) => {
+    const t = ev.target;
+    if (t.dataset.pref !== undefined) {
+      const c = S.courses[+t.dataset.pref];
+      c.prefer = t.checked;
+      solve(`${short(c)} ${c.prefer ? "now prefers" : "no longer prefers"} slot A`);
+    }
+  });
+  $("#courses").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-del]");
+    if (b) removeCourse(+b.dataset.del);
+  });
+  $("#addCourse").addEventListener("click", () => {
+    if (S.courses.length >= D.limits.max_courses) return;
+    const n = S.courses.length + 1;
+    S.courses.push({ name: `Course ${n}`, short: `C${n}`, lecturer: "", group: "", room: "", prefer: false });
+    renderCourses();
+    solve("Added a course");
+    const inputs = document.querySelectorAll("#courses .name");
+    inputs[inputs.length - 1]?.select();
+  });
+  $("#rules").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-rule]");
+    if (!b) return;
+    const pair = b.dataset.rule.split("-").map(Number), k = b.dataset.rule;
+    const rule = R.rules.find((r) => key(r.pair) === k);
+    const label = b.querySelector("b").textContent;
+    if (b.dataset.src === "custom") {
+      S.extra = S.extra.filter((p) => key(p) !== k);
+      R.rules = R.rules.filter((r) => key(r.pair) !== k);
+      renderRules(); solve(`Deleted rule ${label}`);
+    } else {
+      const off = S.disabled.some((p) => key(p) === k);
+      S.disabled = off ? S.disabled.filter((p) => key(p) !== k) : [...S.disabled, pair];
+      if (rule) rule.on = off;
+      renderRules(); solve(`Switched rule ${label} ${off ? "on" : "off"}`);
+    }
+  });
+  $("#addRule").addEventListener("click", () => {
+    let a = +$("#ruleA").value, b = +$("#ruleB").value;
+    if (a === b) { $("#error").hidden = false; $("#error").textContent = "Pick two different courses for a rule."; return; }
+    [a, b] = [Math.min(a, b), Math.max(a, b)];
+    const k = key([a, b]);
+    const label = `${short(S.courses[a])} ≠ ${short(S.courses[b])}`;
+    if (S.disabled.some((p) => key(p) === k)) S.disabled = S.disabled.filter((p) => key(p) !== k);
+    else if (R && R.rules.some((r) => key(r.pair) === k && r.on)) { solve(`Rule ${label} already exists`); return; }
+    else if (!S.extra.some((p) => key(p) === k)) S.extra.push([a, b]);
+    solve(`Added rule ${label}`);
+  });
+  for (const b of [0, 1]) {
+    $("#opt" + b).addEventListener("change", (ev) => {
+      S.options[b] = ev.target.value.split("|").map((v, i) => (i ? +v : v));
+      renderCourses();
+      solve(`Slot ${b ? "B" : "A"} is now ${slotName(S.options[b])}`);
+    });
+  }
+  const setRounds = (auto) => {
+    S.autoRounds = auto;
+    $("#roundsAuto").setAttribute("aria-pressed", auto);
+    $("#roundsManual").setAttribute("aria-pressed", !auto);
+    $("#stepper").hidden = auto;
+    if (!auto && R && R.best_rounds !== null) { S.rounds = R.rounds; $("#rVal").textContent = S.rounds; }
+    solve(auto ? "Using the best number of rounds" : `Using ${S.rounds} rounds`);
+  };
+  $("#roundsAuto").addEventListener("click", () => setRounds(true));
+  $("#roundsManual").addEventListener("click", () => setRounds(false));
+  const bump = (d) => { S.rounds = Math.max(0, Math.min(12, S.rounds + d)); $("#rVal").textContent = S.rounds; solve(`Using ${S.rounds} rounds`); };
+  $("#rMinus").addEventListener("click", () => bump(-1));
+  $("#rPlus").addEventListener("click", () => bump(1));
+  $("#shots").addEventListener("change", (ev) => { S.shots = +ev.target.value; solve(`${S.shots} shots`); });
+  $("#resample").addEventListener("click", () => { S.seed += 1; solve("Ran the simulation again with new random samples"); });
+  $("#showFixed").addEventListener("change", (ev) => { S.showFixed = ev.target.checked; solve(S.showFixed ? "Showing the other classes" : "Hiding the other classes"); });
+  $("#view").addEventListener("change", (ev) => { S.view = ev.target.value; renderTimetable(); });
+  $("#plans").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-plan]");
+    if (b) { S.shown = b.dataset.plan === R.answer ? null : b.dataset.plan; renderTimetable(); }
+  });
+  $("#reset").addEventListener("click", () => { loadDefaults(); solve("Reset to the example"); });
+}
+
+function loadDefaults() {
+  S.courses = D.courses.map((c) => ({ ...c }));
+  S.options = D.options.map((o) => [...o]);
+  S.disabled = []; S.extra = []; S.autoRounds = true; S.rounds = 2; S.shots = 1024; S.seed = 7; S.showFixed = true; S.view = "all"; S.shown = null;
+  const opts = D.days.flatMap((d) => D.slots.map((s, k) => `<option value="${d}|${k + 1}">${d} · ${s.label} (${s.time})</option>`)).join("");
+  for (const b of [0, 1]) { $("#opt" + b).innerHTML = opts; $("#opt" + b).value = S.options[b].join("|"); }
+  $("#roundsAuto").setAttribute("aria-pressed", "true"); $("#roundsManual").setAttribute("aria-pressed", "false"); $("#stepper").hidden = true;
+  $("#shots").value = "1024"; $("#showFixed").checked = true;
+  prevR = null;
+  renderCourses();
+}
+
+async function start() {
+  try {
+    D = await (await fetch("/api/defaults")).json();
+  } catch (e) {
+    setStatus("err", "Could not reach the server. Is `python -m frontend.app` running?");
+    return;
+  }
+  wire();
+  loadDefaults();
+  runSolve();
+  loadResults();
+}
+
+start();
+}

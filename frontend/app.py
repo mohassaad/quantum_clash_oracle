@@ -1,0 +1,84 @@
+"""
+GUC Clash Oracle -- web front end (Flask)
+=========================================
+Run from the repository root:
+
+    python -m frontend.app
+
+then open http://127.0.0.1:8000.  Set PORT / HOST to change where it listens
+(HOST=0.0.0.0 lets other computers on your network open it).
+
+The page (templates/index.html + static/) talks to this small JSON API:
+  GET  /api/defaults   the repo's example problem, days and slots
+  POST /api/solve      rules + Grover result + timetable clashes + interference curve
+  POST /api/circuit    PNG drawing of one Grover round
+  GET  /api/results    saved results/ files (real IBM run, noise sweep, ledger)
+All quantum work is done by backend/ (Qiskit).
+"""
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from flask import Flask, Response, jsonify, render_template, request  # noqa: E402
+
+from frontend import service  # noqa: E402
+
+app = Flask(__name__)
+app.json.sort_keys = False
+
+
+@app.errorhandler(service.ProblemError)
+def problem_error(err):
+    return jsonify(error=str(err)), 400
+
+
+def _payload():
+    data = request.get_json(silent=True)
+    if data is None:
+        raise service.ProblemError("expected a JSON body")
+    try:
+        return service.parse_problem(data)
+    except (TypeError, ValueError) as e:
+        if isinstance(e, service.ProblemError):
+            raise
+        raise service.ProblemError(f"bad input: {e}")
+
+
+@app.get("/")
+def index():
+    return render_template("index.html")
+
+
+@app.get("/api/defaults")
+def api_defaults():
+    return jsonify(service.defaults())
+
+
+@app.post("/api/solve")
+def api_solve():
+    return jsonify(service.solve_problem(_payload()))
+
+
+@app.post("/api/circuit")
+def api_circuit():
+    return Response(service.circuit_png(_payload()), mimetype="image/png")
+
+
+@app.get("/api/results")
+def api_results():
+    return jsonify(service.saved_results(ROOT / "results"))
+
+
+def main():
+    host = os.environ.get("HOST", "127.0.0.1")
+    port = int(os.environ.get("PORT", "8000"))
+    print(f"GUC Clash Oracle: open http://{'127.0.0.1' if host == '0.0.0.0' else host}:{port}")
+    app.run(host=host, port=port, threaded=True, debug=False)
+
+
+if __name__ == "__main__":
+    main()
