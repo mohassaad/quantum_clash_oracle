@@ -26,9 +26,11 @@ python -m pytest backend/tests frontend/tests -v
 
 ## Using the page
 
-The header shows the title, Grover's answer (|0110⟩) with a one-line status, and the theme switch.
-Three tabs sit in a floating bar at the bottom: click one, use the arrow keys, or drag the glass
-lens. Every tab leaves room at the bottom so the bar never covers content.
+The header shows the title and Grover's answer (|0110⟩) with a one-line status.
+On a laptop or desktop (900 px and wider) the three tabs are rows in a sidebar on the left (icon and
+label, the selected row highlighted, the theme switch at the bottom; a narrow rail below 1280 px).
+On a phone they sit in a floating glass pill at the bottom: click one, use the arrow keys, or drag
+the lens. Every tab leaves room at the bottom so nothing is covered.
 
 **Timetable** (fits on one screen on a laptop or desktop, no scrolling)
 - **Course chips**: one per course (short name, colour edge, drag handle). Drag a chip by its
@@ -42,16 +44,19 @@ lens. Every tab leaves room at the bottom so the bar never covers content.
 - **The grid**: one line per class (name and room); hover for details and clash reasons.
 
 **Circuit**: what the oracle checks (one checker qubit per rule, plus the preferences) and the
-full Grover circuit, redrawn after every change to a course, rule or preference.
+full Grover circuit, redrawn after every change to a course, rule or preference. The drawing is an
+SVG scaled to the panel width; *Maximize* opens it full screen with zoom (buttons, wheel, + and −),
+pan by dragging (or arrow keys), *Fit* and *Minimize* (or Esc).
 
 **Analysis**
 - **Setup**: *Our example* / *Custom timetable* / *Reset*, the two slots, the clash rules (click to
   switch off, or add your own), Grover settings (rounds, shots, *Run again*, the grey sample
-  classes) and *Run*, including *Run on a real quantum computer* (off by default).
+  classes) and *Run on the simulator*.
 - **Result**: status, what changed, the four numbers (success rate, valid plans, oracle calls,
   qubits) and notes.
 - What Grover measured, how Grover found it (probability after each round), and the real quantum
-  computer (your live job, if any, and the saved results in `results/`).
+  computer: your live job, if any, with the chip's counts next to the simulator's, and the saved
+  results in `results/`.
 
 After every run a short note appears under the tab bar, for example *Solved: 0110 · 96% on the simulator*.
 When a run finishes or the circuit changes while you are on another tab, a small badge with a count
@@ -72,12 +77,15 @@ where that is missing; instant with reduced motion).
 
 ### Real quantum computer (optional)
 
-Set `IBM_QUANTUM_TOKEN` and `IBM_QUANTUM_CRN` in the environment of the server and install
-`qiskit-ibm-runtime`, then restart the app. Without them the page explains what is missing.
-The credentials are read only by `backend/hardware.py`'s `read_credentials()` and are never sent
-to the browser, printed or saved. To save the free 10-minute budget a run is limited to
-**5 qubits** (courses + active rules) and **1000 shots**. The job is submitted in the background
-and the page polls it: connecting → queued → running → done.
+*Run on a real IBM quantum computer* sits in the Circuit tab header and in Analysis. It needs
+`IBM_QUANTUM_TOKEN` and `IBM_QUANTUM_CRN` in the server's environment and `qiskit-ibm-runtime`
+installed; without them the button is disabled and says why. The credentials are read only by
+`backend/hardware.py`'s `read_credentials()` and are never sent to the browser, printed or saved.
+To save the free 10-minute budget a run is limited to **5 qubits** (courses + active rules; the
+button explains when a problem is bigger) and **1000 shots**. A one-line confirmation comes first;
+then the job runs in the background and the page polls it: connecting → queued → running → done.
+When it is done, the chip's counts appear next to the simulator's (success rate, chip name, time),
+with a note and a badge on the Analysis tab.
 
 ### Speed
 
