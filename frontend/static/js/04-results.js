@@ -321,36 +321,55 @@ function drawThreads(wrap) {
   const box = (el) => { const r = el.getBoundingClientRect(); return { x: r.left - base.left + wrap.scrollLeft, y: r.top - base.top + wrap.scrollTop, w: r.width, h: r.height }; };
   const tiles = new Map([...wrap.querySelectorAll(".tile[data-q]")].map((t) => [+t.dataset.q, t]));
   const W = table.scrollWidth, H = table.scrollHeight;
-  let svg = `<svg class="threads" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
+  const LANE = 18, TAG_H = 18, CH = 6.7;              // lane spacing; tag height; width of one 11px mono character
+  const placed = [];                                   // tags already placed, so no two overlap
+  const free = (x, y, w) => !placed.some((t) => Math.abs(t.x - x) < (t.w + w) / 2 + 4 && Math.abs(t.y - y) < TAG_H + 3);
+  // put a tag centred on (x, y), sliding along the line (between y0 and y1) until it is free
+  const place = (x, y, w, y0 = y, y1 = y) => {
+    const lo = Math.min(y0, y1) + TAG_H / 2 + 2, hi = Math.max(y0, y1) - TAG_H / 2 - 2;
+    for (let k = 0; k < 24; k++) {
+      const yy = k === 0 ? y : y + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (TAG_H + 4);
+      if ((hi < lo || (yy >= lo && yy <= hi)) && free(x, yy, w)) { placed.push({ x, y: yy, w }); return yy; }
+    }
+    placed.push({ x, y, w });
+    return y;
+  };
   let lane = 0;                                        // each bracket gets its own lane, so threads never overlap
+  let paths = "", tags = "";
   for (const r of R.rules) {
     if (!r.on) continue;
     const [a, b] = r.pair, ta = tiles.get(a), tb = tiles.get(b);
     if (!ta || !tb) continue;
     const A = box(ta), B = box(tb), same = ta.parentElement === tb.parentElement;
     const label = r.reasons.map((x) => x.replace(/^same /, "")).join(", ");
-    let d, lx, ly;
-    if (same) {                                        // both in one cell: a red loop beside the cell
-      const x1 = A.x + A.w, y1 = A.y + A.h / 2, x2 = B.x + B.w, y2 = B.y + B.h / 2, bulge = 22 + Math.abs(y2 - y1) * 0.35;
+    const tw = label.length * CH + 14;
+    let d, tx, ty;
+    if (same) {                                        // both in one cell: a red loop beside the cell, tag on the loop
+      const x1 = A.x + A.w, y1 = A.y + A.h / 2, x2 = B.x + B.w, y2 = B.y + B.h / 2, bulge = 24 + Math.abs(y2 - y1) * 0.35;
       d = `M${x1},${y1} C${x1 + bulge},${y1} ${x2 + bulge},${y2} ${x2},${y2}`;
-      lx = Math.max(x1, x2) + bulge * 0.8; ly = (y1 + y2) / 2 + 4;
+      tx = Math.max(x1, x2) + bulge * 0.75 + tw / 2 - 6;
+      ty = place(tx, (y1 + y2) / 2, tw);
     } else {
       const [Lf, Rt] = A.x < B.x ? [A, B] : [B, A];
       const x1 = Lf.x + Lf.w, y1 = Lf.y + Lf.h / 2, x2 = Rt.x, y2 = Rt.y + Rt.h / 2;
-      if (x2 - x1 > 60) {                              // stages far apart in a row: a gentle S between facing edges
+      if (x2 - x1 > 60) {                              // stages far apart in a row: a gentle S, tag at its middle
         const mx = (x1 + x2) / 2;
-        d = `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`; lx = mx; ly = (y1 + y2) / 2 - 6;
-      } else {                                         // stages close or stacked: a bracket out to the right, in its own lane
+        d = `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
+        tx = mx; ty = place(mx, (y1 + y2) / 2, tw, y1, y2);
+      } else {                                         // stages close or stacked: a bracket in its own lane, tag on the lane
         const ya = A.y + A.h / 2, yb = B.y + B.h / 2, xa = A.x + A.w, xb = B.x + B.w;
-        const lx0 = Math.max(xa, xb) + 16 + lane++ * 11, rr = Math.min(9, Math.abs(yb - ya) / 2), dir = yb > ya ? 1 : -1;
+        const lx0 = Math.max(xa, xb) + 18 + lane++ * LANE, rr = Math.min(9, Math.abs(yb - ya) / 2), dir = yb > ya ? 1 : -1;
         d = `M${xa},${ya} H${lx0 - rr} Q${lx0},${ya} ${lx0},${ya + dir * rr} V${yb - dir * rr} Q${lx0},${yb} ${lx0 - rr},${yb} H${xb}`;
-        lx = lx0 + 6; ly = (ya + yb) / 2 + 4;
+        tx = lx0; ty = place(lx0, (ya + yb) / 2, tw, ya, yb);
       }
     }
-    const side = !same && lx > (A.x + A.w) ? " side" : "";   // labels on a bracket lane read left to right from the lane
-    svg += `<g class="thread${same ? " bad" : ""}${side}" data-a="${a}" data-b="${b}"><path d="${d}"/><text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}">${esc(label)}</text></g>`;
+    const k = `data-a="${a}" data-b="${b}"`, cls = `thread${same ? " bad" : ""}`;
+    paths += `<g class="${cls}" ${k}><path d="${d}"/></g>`;
+    // the tag is drawn above every line (its own layer), sits on its line and is outlined in the line's colour
+    tags += `<g class="${cls} tag" ${k} transform="translate(${tx.toFixed(1)},${ty.toFixed(1)})">
+      <rect x="${(-tw / 2).toFixed(1)}" y="${-TAG_H / 2}" width="${tw.toFixed(1)}" height="${TAG_H}" rx="${TAG_H / 2}"/><text y="4">${esc(label)}</text></g>`;
   }
-  wrap.insertAdjacentHTML("beforeend", svg + "</svg>");
+  wrap.insertAdjacentHTML("beforeend", `<svg class="threads" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${paths}${tags}</svg>`);
 }
 
 // hover or focus a course: its threads light up with their reasons, unrelated classes fade
@@ -361,7 +380,10 @@ function hookThreads(wrap) {
     wrap.querySelectorAll(".thread").forEach((g) => {
       const on = q !== null && (+g.dataset.a === q || +g.dataset.b === q);
       g.classList.toggle("lit", on);
-      if (on) { rel.add(+g.dataset.a); rel.add(+g.dataset.b); }
+      if (on) {
+        rel.add(+g.dataset.a); rel.add(+g.dataset.b);
+        g.style.setProperty("--tc", color(+g.dataset.a === q ? +g.dataset.b : +g.dataset.a));   // where the line goes
+      } else g.style.removeProperty("--tc");
     });
     wrap.querySelectorAll(".class").forEach((t) => t.classList.toggle("rel", t.dataset.q !== undefined && rel.has(+t.dataset.q)));
   };
