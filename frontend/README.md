@@ -26,48 +26,32 @@ python -m pytest backend/tests frontend/tests -v
 
 ## Using the page
 
-The page has three tabs in a floating bar at the bottom. Click a tab, use the arrow keys, or
-press and hold the glass lens and drag it to another tab.
+The header shows the title, Grover's answer (|0110⟩) with a one-line status, and the theme switch.
+Three tabs sit in a floating bar at the bottom: click one, use the arrow keys, or drag the glass
+lens. Every tab leaves room at the bottom so the bar never covers content.
 
-**Timetable**
-- **Courses** (top): one entry per course: name, short name, doctor, student group, room, and a
-  preference: *None*, *Slot A* or *Slot B*. 2–6 courses. *Our example* is the project's four
-  bottleneck courses; *Custom timetable* starts from blank courses.
-  - Drag a course by its handle (⋮⋮) to reorder, or drop it on a timetable cell: you are asked
-    whether that cell becomes Slot A or Slot B (the two slots are shared by every course).
-    The handle also reorders with the arrow keys.
-  - Live suggestions while typing (by initials too), and autofill of known courses with *Undo*.
-- **01 The two slots**, **02 Clash rules** (found from shared doctors, groups and rooms; click to
-  switch off, or add your own), **03 Grover settings** (rounds, shots, *Run again*).
-- **04 Run**: the simulator re-runs about a quarter of a second after every edit. *Run on a real
-  quantum computer* (off by default) sends the problem to IBM; see below.
-- **The result**: status line, what changed, the numbers, notes, and the timetable. The plan
-  switcher (‹ › and a dropdown) flips through every plan, valid ones first, with its clashes.
-  The grey sample classes are hidden by default (tick the box to show them, example only).
+**Timetable** (fits on one screen on a laptop or desktop, no scrolling)
+- **Course chips**: one per course (short name, colour edge, drag handle). Drag a chip by its
+  handle to reorder, or onto a timetable cell: you are asked whether that cell becomes Slot A or
+  Slot B (the two slots are shared by every course). No drag? Click a chip's name, then a cell.
+- The pencil on a chip, or **+ Add course**, opens a drawer with the details: name, short name,
+  doctor, student group, room, preference (*None*, *Slot A*, *Slot B*) and *Remove*. It closes with
+  Esc or a click outside. Live suggestions and autofill work there.
+- **Plan switcher** (‹ › and a dropdown, valid plans first) with the clashes of the plan shown,
+  and a *View* filter (everyone, one group, lecturer or room).
+- **The grid**: one line per class (name and room); hover for details and clash reasons.
 
 **Circuit**: what the oracle checks (one checker qubit per rule, plus the preferences) and the
 full Grover circuit, redrawn after every change to a course, rule or preference.
 
-**Analysis**: what Grover measured (shots per plan), how Grover found it (probability after each
-round, exact simulation against theory), and the real quantum computer: your live job, if any,
-and the saved results in `results/`.
-
-After every run a short note appears under the tab bar, for example *Solved: 0110 · 96% on the simulator*.
-When a run finishes or the circuit changes while you are on another tab, a small badge with a count
-appears on that tab (Circuit for a new circuit, Analysis for new results); opening the tab clears it.
-A new circuit also brings a note with an *Open* button that jumps to the Circuit tab.
-
-### Light and dark
-
-The page follows the system setting on first load and remembers your choice. Dark is the original
-navy look; light is warm paper. Five elements keep the original style in both: the cyan title, the
-animated atom logo, the multicolour answer digits, the round-by-round graph and the coloured circuit
-(Qiskit's `iqp-dark` style in dark, its light `iqp` style in light; each is drawn and cached per theme).
-
-The switch in the header is a qubit: light = |0⟩, dark = |1⟩. Click it or press Space/Enter, or drag
-the thumb: while you drag it shows H and the page is half light, half dark; on release it collapses
-to one side and the new theme opens as a circle from the thumb (View Transitions API; a plain fade
-where that is missing; instant with reduced motion).
+**Analysis**
+- **Setup**: *Our example* / *Custom timetable* / *Reset*, the two slots, the clash rules (click to
+  switch off, or add your own), Grover settings (rounds, shots, *Run again*, the grey sample
+  classes) and *Run*, including *Run on a real quantum computer* (off by default).
+- **Result**: status, what changed, the four numbers (success rate, valid plans, oracle calls,
+  qubits) and notes.
+- What Grover measured, how Grover found it (probability after each round), and the real quantum
+  computer (your live job, if any, and the saved results in `results/`).
 
 ### Real quantum computer (optional)
 
