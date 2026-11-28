@@ -26,11 +26,15 @@ python -m pytest backend/tests frontend/tests -v
 
 ## Using the page
 
-The header shows the title and Grover's answer (|0110⟩) with a one-line status.
-On a laptop or desktop (900 px and wider) the three tabs are rows in a sidebar on the left (icon and
-label, the selected row highlighted, the theme switch at the bottom; a narrow rail below 1280 px).
-On a phone they sit in a floating glass pill at the bottom: click one, use the arrow keys, or drag
-the lens. Every tab leaves room at the bottom so nothing is covered.
+On a laptop or desktop (900 px and wider) a sidebar on the left holds the logo and title, the three
+tabs as large rows (selected row filled, a badge at the end of a row when something new is waiting),
+and at the bottom the Light / Dark switch and a status line (*Simulator · IBM quantum available* or
+*IBM not connected*). The button next to the logo collapses it to an icon rail and the choice is
+remembered; with no choice it is expanded on screens 1366 px wide and up. The page header shows
+Grover's answer (|0110⟩) with a one-line status.
+On a phone the logo and title stay in the header and the tabs sit in a floating glass pill at the
+bottom: click one, use the arrow keys, or drag the lens. Every tab leaves room at the bottom so
+nothing is covered.
 
 **Timetable** (fits on one screen on a laptop or desktop, no scrolling)
 - **Course chips**: one per course (short name, colour edge, drag handle). Drag a chip by its
