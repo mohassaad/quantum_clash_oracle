@@ -43,9 +43,13 @@ nothing is covered.
 - The pencil on a chip, or **+ Add course**, opens a drawer with the details: name, short name,
   doctor, student group, room, preference (*None*, *Slot A*, *Slot B*) and *Remove*. It closes with
   Esc or a click outside. Live suggestions and autofill work there.
+- A row with *Our example* / *Custom timetable* and *Reset*, *Run on the simulator* and
+  *Run on a real IBM quantum computer* (disabled with the reason in its tooltip when IBM is not set
+  up or the circuit needs more than 5 qubits; asks first, then shows queued / running / done).
 - **Plan switcher** (‹ › and a dropdown, valid plans first) with the clashes of the plan shown,
   and a *View* filter (everyone, one group, lecturer or room).
-- **The grid**: one line per class (name and room); hover for details and clash reasons.
+- **The grid**: compact rows (about 56 px with classes, thin when empty); one line per class
+  (name and room); hover for details and clash reasons.
 
 **Circuit**: what the oracle checks (one checker qubit per rule, plus the preferences) and the
 full Grover circuit, redrawn after every change to a course, rule or preference. The drawing is an
@@ -53,9 +57,8 @@ SVG scaled to the panel width; *Maximize* opens it full screen with zoom (button
 pan by dragging (or arrow keys), *Fit* and *Minimize* (or Esc).
 
 **Analysis**
-- **Setup**: *Our example* / *Custom timetable* / *Reset*, the two slots, the clash rules (click to
-  switch off, or add your own), Grover settings (rounds, shots, *Run again*, the grey sample
-  classes) and *Run on the simulator*.
+- **Setup**: the two slots, the clash rules (click to switch off, or add your own), Grover settings
+  (rounds, shots, *Run again*, the grey sample classes) and the suggestions you typed before.
 - **Result**: status, what changed, the four numbers (success rate, valid plans, oracle calls,
   qubits) and notes.
 - What Grover measured, how Grover found it (probability after each round), and the real quantum
@@ -81,7 +84,7 @@ where that is missing; instant with reduced motion).
 
 ### Real quantum computer (optional)
 
-*Run on a real IBM quantum computer* sits in the Circuit tab header and in Analysis. It needs
+*Run on a real IBM quantum computer* sits on the Timetable tab and in the Circuit tab header. It needs
 `IBM_QUANTUM_TOKEN` and `IBM_QUANTUM_CRN` in the server's environment and `qiskit-ibm-runtime`
 installed; without them the button is disabled and says why. The credentials are read only by
 `backend/hardware.py`'s `read_credentials()` and are never sent to the browser, printed or saved.
