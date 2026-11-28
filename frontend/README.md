@@ -47,7 +47,7 @@ nothing is covered.
   suggestions are known, and *Forget what I typed*.
 - A row with *Our example* / *Custom timetable* and *Reset*, a note that the simulator re-runs after
   every edit (there is no separate Run button), *New shots* (the same problem with new random
-  shots) and *Run on a real IBM quantum computer* (disabled with the reason in its tooltip when IBM is not set
+  shots), *Replay* (play Grover's rounds on the timetable again) and *Run on a real IBM quantum computer* (disabled with the reason in its tooltip when IBM is not set
   up or the circuit needs more than 5 qubits; asks first, then shows queued / running / done).
 - **Plan switcher** (‹ › and a dropdown, valid plans first) with the clashes of the plan shown,
   and a *View* filter (everyone, one group, lecturer or room).
@@ -58,10 +58,16 @@ nothing is covered.
   share of Grover's shots that put it in that slot. **Clash rules are drawn as threads** between the
   tiles: dashed when the two courses are kept apart, red loops when they clash (try plan 0000).
   Hover or focus a course and its threads light up with their reasons while the rest fades.
-- **Superposition, then collapse**: on first load, when the answer changes, and after *New shots*,
-  every course starts between its two slots, splits into both, and the copy in the slot it did not
-  get fades away, one course after another. An edit that keeps the same answer updates quietly;
-  nothing moves with reduced motion. On a phone the grid becomes a list of days with the same tiles.
+- **Grover, played on the timetable** (on first load, when the answer changes, after *New shots*, and
+  with **Replay**; about 2.5 s; any edit stops it; nothing moves with reduced motion):
+  1. *Superposition*: every course also appears, dashed, in its other slot, which grows to hold it.
+  2. *Rounds*: the stages pulse once per Grover round and a caption counts them ("Round 2 of 3 ·
+     90.8% on valid plans", the real chance after each round); the courses in the answer's slots
+     brighten and the dashed copies fade.
+  3. *Measurement*: the copies shrink away, the courses settle and their shot bars fill.
+- **Threads react**: switching a rule on draws its thread from one course to the other; switching it
+  off makes the thread snap and fall away. Choosing another plan slides every course to its new cell.
+  Tags on the threads sit on their own line, in the colour of the course at the other end.
 - **Setup** under the grid: the two slots (and the grey sample classes), the clash rules (click to
   switch off or on, or add your own) and the Grover settings (best or chosen rounds, shots).
 

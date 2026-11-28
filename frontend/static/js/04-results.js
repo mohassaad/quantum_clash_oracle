@@ -280,9 +280,10 @@ function renderTimetable() {
     if (rows.length) list += `<div class="ttday">${d}</div>` + rows.map((r) => `<div class="slotrow"><div class="t"><b>${esc(r.s.label)}</b>${esc(r.s.time)}</div><div>${r.html}</div></div>`).join("");
   }
   list += shown.length ? "</div>" : `<p class="hint">Nothing scheduled for this view.</p></div>`;
+  const snap = tileSnapshot();
   $("#timetable").innerHTML = grid + list;
   if (PICK) document.querySelectorAll("#timetable td[data-cell]").forEach((td) => { td.tabIndex = 0; });
-  timetableFx(plan);
+  timetableFx(plan, snap);
 }
 
 // ---------------------------------------------------------------- timetable: clash threads and the collapse
@@ -296,24 +297,58 @@ function marginals() {
   return R.courses.map((_, q) => Object.entries(counts).reduce((n, [p, c]) => n + (p[q] === "1" ? c : 0), 0) / total);
 }
 
-function timetableFx(plan) {
+// everything that moves in the timetable; any new render cancels what is still running
+const FX = { anims: [], timers: [] };
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+function cancelFx() {
+  FX.anims.forEach((x) => x.cancel());
+  FX.timers.forEach(clearTimeout);
+  FX.anims = []; FX.timers = [];
+}
+const later = (ms, fn) => FX.timers.push(setTimeout(fn, ms));
+
+function tileSnapshot() {
+  const w = $("#timetable .tt-grid");
+  if (!w || !w.offsetParent) return null;
+  return { plan: w.dataset.plan, rects: new Map([...w.querySelectorAll(".tile[data-q]")].map((t) => [+t.dataset.q, t.getBoundingClientRect()])) };
+}
+
+function timetableFx(plan, snap) {
+  cancelFx();
   const wrap = $("#timetable .tt-grid");
   if (!wrap) return;
   wrap.dataset.plan = plan;
   hookThreads(wrap);
-  if (!threadRO) threadRO = new ResizeObserver(() => { const w = $("#timetable .tt-grid"); if (w && !w.classList.contains("collapsing")) drawThreads(w); });
+  if (!threadRO) threadRO = new ResizeObserver(() => { const w = $("#timetable .tt-grid"); if (w && !w.classList.contains("collapsing")) drawThreads(w, { animate: false }); });
   threadRO.disconnect();
   threadRO.observe(wrap);
-  // the collapse plays on first load, when the answer changes, and for New shots; an edit that keeps
-  // the same answer updates quietly. Never with reduced motion.
+  // Grover's rounds and the measurement play on first load, when the answer changes, for New shots
+  // and Replay; an edit that keeps the same answer updates quietly. Nothing moves with reduced motion.
   const k = `${plan}|${S.seed}|${R.options.join("/")}`;
   const fresh = !R.pending && plan === R.answer && marginals() && k !== lastCollapse;
   if (fresh) lastCollapse = k;
-  if (fresh && wrap.offsetParent && !matchMedia("(prefers-reduced-motion: reduce)").matches) collapse(wrap, plan);
-  else drawThreads(wrap);
+  if (!wrap.offsetParent || calm()) { drawThreads(wrap, { animate: false }); return; }
+  if (fresh) { playRounds(wrap, plan); return; }
+  if (snap && snap.plan && snap.plan !== plan && snap.rects.size) { slideTiles(wrap, snap); return; }
+  drawThreads(wrap, { animate: true });
 }
 
-function drawThreads(wrap) {
+// another plan in the switcher: every course slides from its old cell to its new one
+function slideTiles(wrap, snap) {
+  wrap.classList.add("collapsing");                    // threads wait until the tiles have arrived
+  for (const t of wrap.querySelectorAll(".tile[data-q]")) {
+    const old = snap.rects.get(+t.dataset.q), now = t.getBoundingClientRect();
+    if (!old) continue;
+    const dx = old.left - now.left, dy = old.top - now.top;
+    if (Math.abs(dx) + Math.abs(dy) < 2) continue;
+    FX.anims.push(t.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: "none" }],
+      { duration: 420, easing: "cubic-bezier(.2,.7,.2,1)" }));
+  }
+  later(440, () => { wrap.classList.remove("collapsing"); drawThreads(wrap, { animate: true }); });
+}
+
+let lastThreads = new Map();                           // "a-b" -> { d, bad } of the threads last drawn
+function drawThreads(wrap, { animate = false } = {}) {
   wrap.querySelector("svg.threads")?.remove();
   const table = wrap.querySelector("table");
   if (!table || !wrap.offsetParent || !R) return;
@@ -336,6 +371,7 @@ function drawThreads(wrap) {
   };
   let lane = 0;                                        // each bracket gets its own lane, so threads never overlap
   let paths = "", tags = "";
+  const now = new Map();
   for (const r of R.rules) {
     if (!r.on) continue;
     const [a, b] = r.pair, ta = tiles.get(a), tb = tiles.get(b);
@@ -364,12 +400,43 @@ function drawThreads(wrap) {
       }
     }
     const k = `data-a="${a}" data-b="${b}"`, cls = `thread${same ? " bad" : ""}`;
+    now.set(`${a}-${b}`, { d, bad: same });
     paths += `<g class="${cls}" ${k}><path d="${d}"/></g>`;
     // the tag is drawn above every line (its own layer), sits on its line and is outlined in the line's colour
     tags += `<g class="${cls} tag" ${k} transform="translate(${tx.toFixed(1)},${ty.toFixed(1)})">
       <rect x="${(-tw / 2).toFixed(1)}" y="${-TAG_H / 2}" width="${tw.toFixed(1)}" height="${TAG_H}" rx="${TAG_H / 2}"/><text y="4">${esc(label)}</text></g>`;
   }
   wrap.insertAdjacentHTML("beforeend", `<svg class="threads" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${paths}${tags}</svg>`);
+  if (animate && !calm() && lastThreads.size) {
+    // compare with the threads drawn last time: a rule switched off or deleted snaps away, a new rule
+    // (or a rule that just turned into a clash) draws itself from one course to the other
+    const active = new Set(R.rules.filter((r) => r.on).map((r) => `${r.pair[0]}-${r.pair[1]}`));
+    const fx = [];
+    for (const [key, t] of lastThreads) if (!now.has(key) && !active.has(key)) fx.push({ d: t.d, kind: "snap", bad: t.bad });
+    for (const [key, t] of now) { const was = lastThreads.get(key); if (!was || was.bad !== t.bad) fx.push({ d: t.d, kind: "draw", bad: t.bad }); }
+    if (fx.length) threadEffects(wrap, W, H, fx);
+  }
+  lastThreads = now;
+}
+
+// Effects on their own layer in #timetable, so the next render (the preview is followed by the
+// server's answer a moment later) does not cut them short
+function threadEffects(wrap, W, H, fx) {
+  const host = $("#timetable");
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "threads-fx");
+  svg.setAttribute("width", W); svg.setAttribute("height", H); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("aria-hidden", "true");
+  svg.style.left = `${wrap.offsetLeft - wrap.scrollLeft}px`; svg.style.top = `${wrap.offsetTop - wrap.scrollTop}px`;
+  svg.innerHTML = fx.map((f) => `<path class="${f.kind}${f.bad ? " bad" : ""}" d="${f.d}" pathLength="1"/>`).join("");
+  host.appendChild(svg);
+  svg.querySelectorAll("path.draw").forEach((path) => path.animate(
+    [{ strokeDashoffset: 1, opacity: 1 }, { strokeDashoffset: 0, opacity: 1, offset: 0.7 }, { strokeDashoffset: 0, opacity: 0 }],
+    { duration: 900, easing: "cubic-bezier(.3,.6,.2,1)", fill: "forwards" }));
+  svg.querySelectorAll("path.snap").forEach((path) => path.animate(
+    [{ opacity: 0.95, transform: "none" }, { opacity: 0.95, offset: 0.25 }, { opacity: 0, transform: "translateY(12px)" }],
+    { duration: 700, easing: "ease-in", fill: "forwards" }));
+  setTimeout(() => svg.remove(), 950);
 }
 
 // hover or focus a course: its threads light up with their reasons, unrelated classes fade
@@ -394,41 +461,90 @@ function hookThreads(wrap) {
   wrap.addEventListener("focusout", () => lit(null));
 }
 
-// Superposition, then measurement: every course starts between its two slots, splits into both,
-// and the copy in the slot it did not get fades away. One course after another.
-function collapse(wrap, plan) {
-  const base = wrap.getBoundingClientRect();
+// Grover, played on the timetable:
+//   superposition  every course also appears, dashed, in its other slot (that stage grows to hold it);
+//   rounds         the stages pulse once per Grover round; the copies in the answer's slots brighten
+//                  and the others fade, following the real chance of a valid plan after each round;
+//   measurement    the copies in the other slots vanish, the courses settle and their bars fill.
+// About 2.5 s in all; any edit or click that re-renders the timetable stops it.
+function playRounds(wrap, plan) {
   const cellOf = (bit) => wrap.querySelector(`td[data-cell="${R.options[bit][0]}|${R.options[bit][1]}"]`);
-  const stacked = new Map();
-  let k = 0;
+  const M = R.valid.length, N = R.n_states, k = Math.max(0, R.rounds | 0);
+  const theta = Math.asin(Math.sqrt(Math.min(1, M / N)));
+  const P = (j) => Math.sin((2 * j + 1) * theta) ** 2;          // = the exact simulation (see the Analysis tab)
+  const steps = k <= 6 ? [...Array(k)].map((_, j) => j + 1) : [...Array(6)].map((_, j) => Math.round(((j + 1) * k) / 6));
+  const SPLIT = 480, ROUND = steps.length ? Math.min(420, 1300 / steps.length) : 0, MEASURE = 700, STAG = 70;
+  const T = SPLIT + steps.length * ROUND + MEASURE;
+  const ease = "cubic-bezier(.2,.7,.2,1)";
   wrap.classList.add("collapsing");
-  for (const t of wrap.querySelectorAll(".tile[data-q]")) {
+
+  // every course also appears in the other stage, below that stage's own courses, as a dashed copy:
+  // the stage grows to hold it, so nothing is drawn on top of anything else
+  const tiles = [...wrap.querySelectorAll(".tile[data-q]")];
+  const copies = [];
+  tiles.forEach((t) => {
     const bit = +plan[+t.dataset.q], other = cellOf(1 - bit);
-    if (!other) continue;
-    const tr = t.getBoundingClientRect(), orr = other.getBoundingClientRect();
-    const n = stacked.get(other) || 0;
-    stacked.set(other, n + 1);
-    // where the ghost sits: inside the other stage, under its label and any ghosts already there
-    const gx = orr.left + 7 - base.left + wrap.scrollLeft;
-    const gy = orr.top + 22 + n * (tr.height + 6) - base.top + wrap.scrollTop;
-    const hx = tr.left - base.left + wrap.scrollLeft, hy = tr.top - base.top + wrap.scrollTop;
-    const mx = (gx + hx) / 2, my = (gy + hy) / 2;               // the midpoint: in both places at once
+    if (!other) return;
     const g = t.cloneNode(true);
     g.classList.add("ghost");
     g.removeAttribute("tabindex"); g.removeAttribute("title"); g.removeAttribute("data-q");
-    g.style.cssText += `;position:absolute;left:${gx}px;top:${gy}px;width:${Math.min(tr.width, orr.width - 14)}px;--gx:${mx - gx}px;--gy:${my - gy}px;--d:${k * 140}ms`;
     g.querySelector(".tket").textContent = `|${1 - bit}⟩`;
-    wrap.appendChild(g);
-    t.style.setProperty("--dx", `${mx - hx}px`); t.style.setProperty("--dy", `${my - hy}px`); t.style.setProperty("--d", `${k * 140}ms`);
-    t.classList.add("collapse-in");
-    k++;
-  }
-  setTimeout(() => {
-    wrap.querySelectorAll(".ghost").forEach((g) => g.remove());
-    wrap.querySelectorAll(".collapse-in").forEach((t) => t.classList.remove("collapse-in"));
+    g.querySelector(".pnum")?.remove();
+    g.querySelector(".pbar")?.remove();
+    other.appendChild(g);
+    copies.push([t, g]);
+  });
+  copies.forEach(([t, g], i) => {
+    const h = g.offsetHeight, delay = i * STAG, at = (ms) => ms / T;
+    const roundsOf = (home) => steps.map((j, s2) => ({ offset: at(SPLIT + (s2 + 1) * ROUND), opacity: home ? 0.3 + 0.7 * P(j) : 0.08 + 0.5 * (1 - P(j)) }));
+    const timing = { duration: T, delay, easing: "linear", fill: "both" };
+    // the course in its own slot: half there at first, then as likely as a valid plan, then all there
+    FX.anims.push(t.animate([{ offset: 0, opacity: 0.5, filter: "blur(1.5px)" }, { offset: at(SPLIT), opacity: 0.5, filter: "blur(0px)" },
+      ...roundsOf(true).map((f) => ({ ...f, filter: "blur(0px)" })),
+      { offset: at(T - MEASURE * 0.6), opacity: 1, transform: "scale(1.02)" }, { offset: 1, opacity: 1, transform: "none" }], timing));
+    // its copy in the other slot: grows in, fades with every round, shrinks away at the measurement
+    FX.anims.push(g.animate([{ offset: 0, height: "0px", marginBottom: "0px", opacity: 0, paddingTop: "0px", paddingBottom: "0px" },
+      { offset: at(SPLIT), height: `${h}px`, marginBottom: "6px", opacity: 0.5 },
+      ...roundsOf(false).map((f) => ({ ...f, height: `${h}px`, marginBottom: "6px" })),
+      { offset: at(T - MEASURE), height: `${h}px`, marginBottom: "6px", opacity: 0.12 },
+      { offset: 1, height: "0px", marginBottom: "0px", opacity: 0, paddingTop: "0px", paddingBottom: "0px" }], { ...timing, easing: "ease-in-out" }));
+    // the bar fills and the share appears as the course settles
+    const bar = t.querySelector(".pbar span"), num = t.querySelector(".pnum");
+    if (bar) FX.anims.push(bar.animate([{ width: "0%" }, { width: getComputedStyle(bar).width }], { duration: MEASURE, delay: delay + T - MEASURE, easing: ease, fill: "backwards" }));
+    if (num) FX.anims.push(num.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MEASURE, delay: delay + T - MEASURE, fill: "backwards" }));
+  });
+
+  // the stages pulse once per round; a caption says which round and how likely a valid plan is now
+  const cap = document.createElement("div");
+  cap.className = "fxcap";
+  cap.setAttribute("aria-hidden", "true");
+  wrap.appendChild(cap);
+  const say = (text) => { cap.textContent = text; };
+  say(`Superposition · all ${N} plans at once`);
+  steps.forEach((j, s2) => later(SPLIT + s2 * ROUND, () => {
+    say(`Round ${j} of ${k} · ${pct(P(j))} on valid plans`);
+    wrap.querySelectorAll("td.stage").forEach((td) => { td.classList.remove("pulse"); void td.offsetWidth; td.classList.add("pulse"); });
+  }));
+  later(SPLIT + steps.length * ROUND, () => say(`Measured · |${plan}⟩`));
+  const end = T + Math.max(0, copies.length - 1) * STAG + 30;
+  later(end, () => {
+    FX.anims.forEach((x) => x.cancel());                         // the final frames equal the normal look
+    FX.anims = [];
+    wrap.querySelectorAll(".ghost").forEach((x) => x.remove());
+    wrap.querySelectorAll("td.stage.pulse").forEach((td) => td.classList.remove("pulse"));
     wrap.classList.remove("collapsing");
-    if (wrap.isConnected) drawThreads(wrap);
-  }, 1250 + k * 140);
+    cap.classList.add("out");
+    if (wrap.isConnected) drawThreads(wrap, { animate: true });
+  });
+  later(end + 900, () => cap.remove());
+}
+
+// Replay: Grover's rounds and the measurement again, for the same result
+function replayRounds() {
+  if (!R || R.pending || !marginals()) return;
+  S.shown = null;
+  lastCollapse = null;
+  renderTimetable();
 }
 
 // ---------------------------------------------------------------- counts
