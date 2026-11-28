@@ -518,3 +518,4 @@ html{scroll-padding-bottom:var(--reserve)}
   #timetable .tt-grid{flex:1;min-height:0;overflow:auto}
   table.week{height:100%}
 }
+@media (max-width:640px){.ttbar .switcher{flex-wrap:wrap;row-gap:6px}.ttbar .switcher select{flex:1;max-width:none}.pickhint{display:none}}
