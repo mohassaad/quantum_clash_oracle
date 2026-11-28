@@ -225,3 +225,15 @@ table.data{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-num
 .data th{color:var(--mute);font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
 .foot{color:var(--mute);font-size:13px}
 @media (max-width:979px){.result{order:-1}}
+
+/* mode switch, run step, live hardware job */
+.seg.mode{margin:6px 0 8px}
+.runrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}
+.hwnote{color:var(--ink2);border-left:2px solid var(--line2);padding-left:12px;margin:8px 0 0}
+.hwlive{padding:4px 0 22px;margin-bottom:22px;border-bottom:1px solid var(--line)}
+.jobstate{font:500 15px var(--mono);margin:0 0 12px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.jobstate .st{color:var(--accent)}
+.jobstate .st.error{color:var(--bad)}
+.jobstate .steps-inline{color:var(--faint);font-weight:400;font-size:12.5px}
+.jobstate .steps-inline b{color:var(--ink);font-weight:500}
+.btn:disabled,.btn.primary:disabled{background:var(--field);border-color:var(--line);color:var(--faint);cursor:not-allowed}

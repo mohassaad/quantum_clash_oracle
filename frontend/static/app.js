@@ -9,8 +9,9 @@ const FIELDS = ["name", "short", "lecturer", "group", "room"];
 let D = null;                 // defaults from the server (days, slots, limits, colours)
 let R = null, prevR = null;   // latest and previous solve results
 let reqId = 0, circId = 0, timer = null, circTimer = null, circUrl = null, editNote = "";
-const S = { courses: [], options: [], disabled: [], extra: [], autoRounds: true, rounds: 2,
-            shots: 1024, seed: 7, showFixed: true, view: "all", shown: null };
+const S = { mode: "example", courses: [], options: [], disabled: [], extra: [], autoRounds: true, rounds: 2,
+            shots: 1024, seed: 7, showFixed: true, view: "all", shown: null, hw: false };
+let HWA = null, hwJob = null, hwTimer = null;   // real-hardware availability and the running job
 
 // ---------------------------------------------------------------- suggestions (autocomplete)
 // Known values = the project's data (from the server) + what this browser has typed before.
@@ -244,6 +245,7 @@ async function runSolve() {
     const on = R.rules.filter((r) => r.on).length;
     setStatus("ok", `Up to date · ${R.courses.length} courses · ${on} rule${on === 1 ? "" : "s"} · ${R.prefs.length} preference${R.prefs.length === 1 ? "" : "s"} · ${R.qubits} qubits · ${((performance.now() - t0) / 1000).toFixed(2)} s`);
     scheduleCircuit();
+    renderRunStep();
   } catch (e) {
     if (id !== reqId) return;
     $("#error").hidden = false;
@@ -553,6 +555,93 @@ async function loadCircuit() {
   }
 }
 
+// ---------------------------------------------------------------- run step + real hardware
+async function hwAvailability() {
+  if (!HWA) {
+    try { HWA = await (await fetch("/api/hardware")).json(); }
+    catch (e) { HWA = { available: false, message: "Could not ask the server whether real hardware is set up.", max_qubits: 5, max_shots: 1000 }; }
+  }
+  return HWA;
+}
+
+function qubitsNow() {
+  if (R) return R.qubits;
+  return S.courses.length;
+}
+
+function renderRunStep() {
+  const btn = $("#runBtn"), note = $("#hwNote");
+  $("#hwToggle").checked = S.hw;
+  if (!S.hw) {
+    btn.textContent = "Run on the simulator"; btn.disabled = false; note.hidden = true;
+    $("#runInfo").textContent = "";
+    return;
+  }
+  btn.textContent = "Run on a real quantum computer";
+  const a = HWA;
+  let msg = "", ok = true;
+  if (!a) { msg = "Checking whether this server can reach IBM Quantum…"; ok = false; }
+  else if (!a.available) { msg = a.message; ok = false; }
+  else if (qubitsNow() > a.max_qubits) {
+    msg = `This problem needs ${qubitsNow()} qubits. Real runs are limited to ${a.max_qubits} qubits (and ${a.max_shots} shots) to save the free 10-minute budget: remove a course or a rule.`;
+    ok = false;
+  } else msg = `Uses ${qubitsNow()} qubits and ${Math.min(S.shots, a.max_shots)} shots of your IBM time. The job runs in the background; you can keep editing.`;
+  note.textContent = msg; note.hidden = false;
+  btn.disabled = !ok || (hwJob && !["done", "error"].includes(hwJob.status));
+  $("#runInfo").textContent = hwJob && !["done", "error"].includes(hwJob.status) ? "A job is already running." : "";
+}
+
+async function runNow() {
+  if (!S.hw) { clearTimeout(timer); runSolve(); return; }
+  const a = await hwAvailability();
+  if (!a.available) { renderRunStep(); return; }
+  $("#runBtn").disabled = true;
+  try {
+    const body = { ...payload(), hw_shots: Math.min(S.shots, a.max_shots) };
+    const job = await (await post("/api/hardware/run", body)).json();
+    if (job.status === "unavailable") { HWA = { ...a, available: false, message: job.message }; renderRunStep(); return; }
+    hwJob = { ...job, names: S.courses.map(short) };
+    renderHwJob();
+    pollHw();
+  } catch (e) {
+    hwJob = { status: "error", message: e.message };
+    renderHwJob();
+  }
+  renderRunStep();
+}
+
+function pollHw() {
+  clearTimeout(hwTimer);
+  if (!hwJob || ["done", "error"].includes(hwJob.status)) return;
+  hwTimer = setTimeout(async () => {
+    try {
+      const j = await (await fetch(`/api/hardware/job/${hwJob.id}`)).json();
+      hwJob = { ...hwJob, ...j };
+    } catch (e) { /* network hiccup: try again next tick */ }
+    renderHwJob(); renderRunStep(); pollHw();
+  }, hwJob.status === "connecting" ? 1500 : 4000);
+}
+
+function renderHwJob() {
+  const j = hwJob;
+  $("#hwLive").hidden = !j;
+  if (!j) return;
+  const order = ["connecting", "queued", "running", "done"];
+  const at = order.indexOf(j.status);
+  $("#hwLiveTitle").textContent = j.backend ? `Your run on ${j.backend}` : "Your run";
+  $("#hwLiveState").innerHTML = `<span class="st ${j.status === "error" ? "error" : ""}">${esc(j.message || j.status)}</span>`
+    + (j.status === "error" ? "" : `<span class="steps-inline">${order.map((k, i) => (i === at ? `<b>${k}</b>` : k)).join(" → ")}</span>`);
+  if (j.status === "done" && j.counts) {
+    const plans = Object.keys(j.counts).sort((x, y) => j.counts[y] - j.counts[x]);
+    const best = plans[0];
+    $("#hwLiveMetrics").innerHTML = [["Success rate", pct(j.success_rate), `valid plans ${j.valid.join(", ")}`],
+      ["Most frequent", best, j.valid.includes(best) ? "a valid plan" : "not a valid plan"],
+      ["Shots", j.shots, j.depth ? `depth ${j.depth} after compiling` : ""]]
+      .map(([k, v, t]) => `<div class="metric"><div class="k">${k}</div><div class="v">${esc(v)}</div><div class="s">${esc(t)}</div></div>`).join("");
+    hbars($("#hwLiveCounts"), j.counts, j.valid, plans, j.shots);
+  } else { $("#hwLiveMetrics").innerHTML = ""; $("#hwLiveCounts").innerHTML = ""; }
+}
+
 // ---------------------------------------------------------------- saved results
 async function loadResults() {
   let data;
@@ -710,17 +799,32 @@ function wire() {
     const b = ev.target.closest("[data-plan]");
     if (b) { S.shown = b.dataset.plan === R.answer ? null : b.dataset.plan; renderTimetable(); }
   });
-  $("#reset").addEventListener("click", () => { loadDefaults(); solve("Reset to the example"); });
+  $("#reset").addEventListener("click", () => { loadDefaults(S.mode); solve(S.mode === "custom" ? "Started a new custom timetable" : "Reset to the example"); });
+  const setMode = (mode) => { loadDefaults(mode); solve(mode === "custom" ? "Started a custom timetable" : "Back to our example"); };
+  $("#modeExample").addEventListener("click", () => setMode("example"));
+  $("#modeCustom").addEventListener("click", () => setMode("custom"));
+  $("#hwToggle").addEventListener("change", async (ev) => { S.hw = ev.target.checked; renderRunStep(); if (S.hw) { await hwAvailability(); renderRunStep(); } });
+  $("#runBtn").addEventListener("click", runNow);
 }
 
-function loadDefaults() {
-  S.courses = D.courses.map((c) => ({ ...c }));
+function blankCourses(n) {
+  return Array.from({ length: n }, (_, i) => ({ name: `Course ${i + 1}`, short: "", lecturer: "", group: "", room: "", prefer: false }));
+}
+
+function loadDefaults(mode = "example") {
+  S.mode = mode;
+  S.courses = mode === "custom" ? blankCourses(3) : D.courses.map((c) => ({ ...c }));
   S.options = D.options.map((o) => [...o]);
-  S.disabled = []; S.extra = []; S.autoRounds = true; S.rounds = 2; S.shots = 1024; S.seed = 7; S.showFixed = true; S.view = "all"; S.shown = null;
+  S.disabled = []; S.extra = []; S.autoRounds = true; S.rounds = 2; S.shots = 1024; S.seed = 7; S.showFixed = mode !== "custom"; S.view = "all"; S.shown = null;
+  $("#modeExample").setAttribute("aria-pressed", mode !== "custom");
+  $("#modeCustom").setAttribute("aria-pressed", mode === "custom");
+  $("#modeHint").textContent = mode === "custom"
+    ? "Your own timetable: name each course and give its doctor, student group and room. Courses that share one of them get a clash rule."
+    : "The four bottleneck courses from the project. Edit anything, or start a custom timetable.";
   const opts = D.days.flatMap((d) => D.slots.map((s, k) => `<option value="${d}|${k + 1}" title="${s.time}">${d} · ${s.label} · ${s.time.split("–")[0]}</option>`)).join("");
   for (const b of [0, 1]) { $("#opt" + b).innerHTML = opts; $("#opt" + b).value = S.options[b].join("|"); }
   $("#roundsAuto").setAttribute("aria-pressed", "true"); $("#roundsManual").setAttribute("aria-pressed", "false"); $("#stepper").hidden = true;
-  $("#shots").value = "1024"; $("#showFixed").checked = true;
+  $("#shots").value = "1024"; $("#showFixed").checked = S.showFixed;
   prevR = null;
   renderCourses();
 }
@@ -738,6 +842,7 @@ async function start() {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) document.querySelector("svg.logo")?.pauseAnimations?.();
   runSolve();
   loadResults();
+  renderRunStep();
 }
 
 start();
