@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GUC Clash Oracle</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="{{ url_for('logo') }}">
+<meta name="theme-color" content="#060914">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
@@ -13,7 +15,13 @@
 <header class="band head">
   <div class="wrap headgrid">
     <div>
-      <h1>GUC Clash Oracle</h1>
+      <div class="brand">
+        {% include "_logo.svg" %}
+        <div>
+          <h1>GUC Clash <span>Oracle</span></h1>
+          <p class="tagline">Quantum timetable search with Grover's algorithm</p>
+        </div>
+      </div>
       <p class="lede">Describe the courses that compete for two time slots. A Grover search on a quantum simulator finds the timetable where nothing clashes.</p>
     </div>
     <div class="answer" id="answer" aria-live="polite">
@@ -35,14 +43,16 @@
       </div>
 
       <div class="block">
-        <h3>1. Courses to place</h3>
+        <h3><span class="n">01</span>Courses to place</h3>
         <p class="hint">Each course takes one of the two slots below. Courses that share a lecturer, student group or room can't run at the same time.</p>
         <div id="courses"></div>
         <button class="add" id="addCourse" type="button">+ Add a course</button>
+        <p class="memory"><span id="memoryText">Start typing a course or doctor to see suggestions.</span><button class="link" id="forget" type="button" hidden>Forget what I typed</button></p>
+        <datalist id="dl-name"></datalist><datalist id="dl-lecturer"></datalist><datalist id="dl-group"></datalist><datalist id="dl-room"></datalist>
       </div>
 
       <div class="block">
-        <h3>2. The two slots to choose from</h3>
+        <h3><span class="n">02</span>The two slots to choose from</h3>
         <div class="slotpick">
           <label class="field"><span>Slot A (bit 0)</span><select id="opt0"></select></label>
           <label class="field"><span>Slot B (bit 1)</span><select id="opt1"></select></label>
@@ -50,7 +60,7 @@
       </div>
 
       <div class="block">
-        <h3>3. Clash rules</h3>
+        <h3><span class="n">03</span>Clash rules</h3>
         <p class="hint">Found from the courses above. Two courses in a rule must get different slots. Click a rule to switch it off or on.</p>
         <div id="rules" class="rules"></div>
         <div class="addrule">
@@ -62,7 +72,7 @@
       </div>
 
       <div class="block">
-        <h3>4. Grover settings</h3>
+        <h3><span class="n">04</span>Grover settings</h3>
         <div class="seg" role="group" aria-label="Rounds">
           <button type="button" id="roundsAuto" aria-pressed="true">Best rounds</button>
           <button type="button" id="roundsManual" aria-pressed="false">Choose rounds</button>
@@ -164,7 +174,7 @@
   </div>
 </section>
 
-<footer class="band foot"><div class="wrap">Course names and rooms are illustrative GUC-style examples. Quantum work: <code>backend/</code> (Qiskit, simulator).</div></footer>
+<footer class="band foot"><div class="wrap">GUC Clash Oracle · QubitGUC Hackathon, IBM Qiskit Fall Fest 2026. Course names and rooms are illustrative GUC-style examples. Quantum work: <code>backend/</code> (Qiskit, simulator).</div></footer>
 
 <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
