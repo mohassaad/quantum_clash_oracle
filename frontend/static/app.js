@@ -7,8 +7,11 @@ const key = (p) => p[0] + "-" + p[1];
 const FIELDS = ["name", "short", "lecturer", "group", "room"];
 
 let D = null;                 // defaults from the server (days, slots, limits, colours)
-let R = null, prevR = null;   // latest and previous solve results
-let reqId = 0, circId = 0, timer = null, circTimer = null, circUrl = null, editNote = "";
+let R = null, prevR = null;   // what is shown (may be a local preview) and the previous server result
+let lastFinal = null;         // the latest result from the server
+let reqId = 0, timer = null, editNote = "", ctl = null, firstFinal = true;
+const CACHE = new Map();      // problem (payload JSON) -> server result, so going back is instant
+const LAZY = { results: null, curves: new Map(), circuits: new Map() };
 const S = { mode: "example", courses: [], options: [], disabled: [], extra: [], autoRounds: true, rounds: 2,
             shots: 1024, seed: 7, showFixed: false, view: "all", shown: null, hw: false };
 let HWA = null, hwJob = null, hwTimer = null;   // real-hardware availability and the running job
@@ -215,6 +218,7 @@ function payload() {
     prefs_b: S.courses.map((c, i) => (c.pref === "B" ? i : -1)).filter((i) => i >= 0),
     disabled: S.disabled, extra: S.extra,
     rounds: S.autoRounds ? null : S.rounds, shots: S.shots, seed: S.seed, show_fixed: S.showFixed,
+    curve: false,                 // the curve is loaded lazily by the Analysis tab
   };
 }
 
@@ -229,35 +233,128 @@ async function post(url, body) {
 }
 
 // ---------------------------------------------------------------- solving
+// Every edit: show the change at once (optimistic preview computed here: rules, valid plans,
+// the classical timetable), then ask the server for Grover's result 250 ms after the last edit.
 function solve(note) {
   if (note) editNote = note;
   clearTimeout(timer);
+  S.shown = null;
+  const k = JSON.stringify(payload());
+  const hit = CACHE.get(k);
+  if (hit) {                                     // this exact problem was solved before: instant
+    ++reqId; ctl?.abort();
+    applyResult(hit, null);
+    return;
+  }
+  preview();
   setStatus("busy", "Updating…");
   timer = setTimeout(runSolve, 250);
 }
 
+function cacheSet(k, data) {
+  CACHE.set(k, data);
+  if (CACHE.size > 120) CACHE.delete(CACHE.keys().next().value);
+}
+
 async function runSolve() {
   const id = ++reqId;
+  const body = payload(), k = JSON.stringify(body);
+  ctl?.abort();                                  // a newer edit makes the older request useless
+  ctl = new AbortController();
   const t0 = performance.now();
   try {
-    const data = await (await post("/api/solve", payload())).json();
-    if (id !== reqId) return;                      // a newer edit is already on its way
-    prevR = R; R = data; S.shown = null;
-    $("#error").hidden = true;
-    $("#result").classList.remove("stale");
-    renderResult();
-    toastForResult(R);
-    const on = R.rules.filter((r) => r.on).length;
-    setStatus("ok", `Up to date · ${R.courses.length} courses · ${on} rule${on === 1 ? "" : "s"} · ${nPrefs(R)} preference${nPrefs(R) === 1 ? "" : "s"} · ${R.qubits} qubits · ${((performance.now() - t0) / 1000).toFixed(2)} s`);
-    scheduleCircuit();
-    renderRunStep();
-  } catch (e) {
+    const r = await fetch("/api/solve", { method: "POST", headers: { "Content-Type": "application/json" }, body: k, signal: ctl.signal });
+    if (!r.ok) {
+      let msg = `Server error ${r.status}`;
+      try { msg = (await r.json()).error || msg; } catch (e) { /* not JSON */ }
+      throw new Error(msg);
+    }
+    const data = await r.json();
     if (id !== reqId) return;
+    data._k = k;
+    cacheSet(k, data);
+    applyResult(data, performance.now() - t0);
+  } catch (e) {
+    if (e.name === "AbortError" || id !== reqId) return;
     $("#error").hidden = false;
     $("#error").textContent = e.message;
     $("#result").classList.add("stale");
+    $("#result").classList.remove("pending");
+    $("#answer").classList.remove("pending");
     setStatus("err", "Not updated: fix the problem shown below");
   }
+}
+
+function applyResult(data, ms) {
+  prevR = lastFinal; R = data; lastFinal = data;
+  $("#error").hidden = true;
+  $("#result").classList.remove("stale", "pending");
+  $("#answer").classList.remove("pending");
+  renderResult();
+  toastForResult(R);
+  const on = R.rules.filter((r) => r.on).length;
+  setStatus("ok", `Up to date · ${R.courses.length} courses · ${on} rule${on === 1 ? "" : "s"} · ${nPrefs(R)} preference${nPrefs(R) === 1 ? "" : "s"} · ${R.qubits} qubits · `
+    + (ms === null ? "instant (seen before)" : ms === 0 ? "precomputed" : `${(ms / 1000).toFixed(2)} s`));
+  renderRunStep();
+  if (TAB.idx) renderTab(TAB.idx);               // the open tab follows; hidden ones render when opened
+  if (firstFinal) {
+    firstFinal = false;
+    performance.mark("first-result");
+    (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(prefetch);
+  }
+}
+
+// ---------------------------------------------------------------- optimistic preview (no server)
+const RES = [["lecturer", "same lecturer"], ["group", "same student group"], ["room", "same room"]];
+const sharedRes = (a, b) => RES.filter(([f]) => lc(a[f]) && lc(a[f]) === lc(b[f])).map(([, l]) => l);
+
+function localRules() {
+  const det = new Map(), out = [];
+  S.courses.forEach((a, i) => S.courses.forEach((b, j) => {
+    if (j > i) { const why = sharedRes(a, b); if (why.length) det.set(key([i, j]), why); }
+  }));
+  for (const [k, why] of det) out.push({ pair: k.split("-").map(Number), reasons: why, source: "auto", on: !S.disabled.some((p) => key(p) === k) });
+  for (const p of S.extra) if (!det.has(key(p))) out.push({ pair: [...p], reasons: ["your rule"], source: "custom", on: true });
+  return out.sort((x, y) => x.pair[0] - y.pair[0] || x.pair[1] - y.pair[1]);
+}
+
+function localResult() {
+  const n = S.courses.length;
+  if (n < D.limits.min_courses || n > D.limits.max_courses) return null;
+  const rules = localRules(), on = rules.filter((r) => r.on).map((r) => r.pair);
+  const A = S.courses.map((c, i) => (c.pref === "A" ? i : -1)).filter((i) => i >= 0);
+  const B = S.courses.map((c, i) => (c.pref === "B" ? i : -1)).filter((i) => i >= 0);
+  const all = Array.from({ length: 2 ** n }, (_, i) => Array.from({ length: n }, (_, q) => (i >> q) & 1).join(""));
+  const valid = all.filter((pl) => on.every(([a, b]) => pl[a] !== pl[b]) && A.every((q) => pl[q] === "0") && B.every((q) => pl[q] === "1"));
+  const fixed = S.showFixed && S.mode !== "custom" ? D.fixed : [];
+  const courses = S.courses.map((c, i) => ({ name: c.name, short: short(c), lecturer: c.lecturer, group: c.group, room: c.room,
+    color: color(i), prefer: c.pref === "A", prefer_slot: c.pref || null }));
+  const plans = {};
+  for (const pl of all) {
+    const ent = courses.map((c, i) => ({ ...c, day: S.options[+pl[i]][0], slot: S.options[+pl[i]][1] }))
+      .concat(fixed.map((f) => ({ ...f, short: f.name })));
+    const cl = [];
+    for (let i = 0; i < ent.length; i++) for (let j = i + 1; j < ent.length; j++) {
+      if (ent[i].day !== ent[j].day || ent[i].slot !== ent[j].slot) continue;
+      const why = sharedRes(ent[i], ent[j]);
+      if (why.length) cl.push([i, j, why]);
+    }
+    plans[pl] = cl;
+  }
+  return { pending: true, stage: A.length || B.length ? 2 : 1, courses, options: S.options.map((o) => [...o]), rules, prefs: A, prefs_b: B,
+    qubits: n + on.length, n_states: 2 ** n, classical_checks: 2 ** n, valid, counts: {}, answer: null, answer_valid: false,
+    rounds: lastFinal?.rounds ?? 0, best_rounds: null, success_rate: 0, theory: 0, random_guess: valid.length / 2 ** n,
+    shots: S.shots, suggestions: lastFinal?.suggestions || [], fixed, plans, curve: null, circuit: null };
+}
+
+function preview() {
+  const L = localResult();
+  if (!L) return;
+  R = L;
+  $("#result").classList.add("pending");
+  $("#answer").classList.add("pending");
+  renderResult();
+  if (TAB.idx === 1) { renderOracle(); $("#circuit").classList.add("redrawing"); }
 }
 
 let toastTimer = null;
@@ -474,14 +571,29 @@ function closeAsk() { $("#ask")?.remove(); }
 // ---------------------------------------------------------------- result
 function renderResult() {
   renderAnswer();
-  renderChanges();
+  if (!R.pending) {
+    renderChanges();
+    $("#tips").innerHTML = R.suggestions.map((t) => `<div class="tip ${t.level}">${esc(t.text)}</div>`).join("");
+  }
   renderMetrics();
-  $("#tips").innerHTML = R.suggestions.map((t) => `<div class="tip ${t.level}">${esc(t.text)}</div>`).join("");
   renderRules();
   renderViews();
   renderTimetable();
-  renderCounts();
-  renderCurve();
+}
+
+// Circuit and Analysis are rendered only when their tab is open (and prefetched once after the first solve)
+function renderTab(i) {
+  if (!R) return;
+  if (i === 1) { renderOracle(); if (!R.pending) showCircuit(); }
+  if (i === 2 && !R.pending) { renderCounts(); showCurve(); showResults(); }
+}
+
+function prefetch() {
+  if (!LAZY.results) fetch("/api/results").then((r) => r.json()).then((d) => { LAZY.results = d; if (TAB.idx === 2) showResults(); }).catch(() => {});
+  if (lastFinal) {
+    getCurve(lastFinal).catch(() => {});
+    if (lastFinal.circuit) getCircuit(lastFinal.circuit.key).catch(() => {});
+  }
 }
 
 // Odometer: each digit is a reel (0, 1, ?) that scrolls vertically. When the number of digits
@@ -512,7 +624,7 @@ function renderBits(bits) {
   }
   want.forEach((ch, k) => {
     const d = have[k];
-    d.style.setProperty("--d", `${Math.min(k, 6) * 12}ms`);          // small stagger, still under 250 ms
+    d.style.setProperty("--d", `${Math.min(k, 6) * 8}ms`);           // small stagger: the last digit ends by 248 ms
     d.style.setProperty("--b", ch === "1" ? 1 : ch === "?" ? 2 : 0);
   });
   if (first || reduceMotion.matches) return;
@@ -528,16 +640,18 @@ function renderBits(bits) {
 }
 
 function renderAnswer() {
-  renderBits(R.answer);
   const pill = $("#pill");
+  if (R.pending) {                                   // keep the last answer, dimmed, until Grover's arrives
+    pill.textContent = R.valid.length ? "Searching with Grover…" : "No plan obeys every rule";
+    pill.style.setProperty("--p", R.valid.length ? "var(--mute)" : "var(--bad)");
+    return;
+  }
+  renderBits(R.answer);
   if (R.answer && R.answer_valid) { pill.textContent = `Valid timetable · found in ${pct(R.counts[R.answer] / R.shots)} of shots`; pill.style.setProperty("--p", "var(--accent)"); }
   else if (R.answer) { pill.textContent = "Most frequent plan is not valid"; pill.style.setProperty("--p", "var(--bad)"); }
   else if (!R.valid.length) { pill.textContent = "No valid timetable exists"; pill.style.setProperty("--p", "var(--bad)"); }
   else { pill.textContent = "Every plan works: nothing to search"; pill.style.setProperty("--p", "var(--mute)"); }
-  flash($("#answer"));
 }
-
-function flash(el) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
 
 function summary(r) {
   return {
@@ -564,11 +678,21 @@ function renderChanges() {
     box.innerHTML = `${what}What changed:<ul>${diff.map((k) => `<li>${esc(k)}: ${esc(a[k])} → <b>${esc(b[k])}</b></li>`).join("")}</ul>`;
   }
   box.hidden = false;
-  flash(box);
 }
 
 function renderMetrics() {
   const ran = Object.keys(R.counts).length > 0;
+  const sk = `<span class="sk" aria-hidden="true"></span>`;
+  if (R.pending) {                                   // classical numbers now, Grover's numbers when they arrive
+    const m = [
+      ["Success rate", sk, "Grover is running"],
+      ["Valid plans", esc(`${R.valid.length} of ${R.n_states}`), esc(`random guess ${pct(R.random_guess)}`)],
+      ["Oracle calls", sk, esc(`brute force checks ${R.classical_checks}`)],
+      ["Qubits", esc(R.qubits), esc(`${R.courses.length} courses + ${R.rules.filter((r) => r.on).length} checkers`)],
+    ];
+    $("#metrics").innerHTML = m.map(([k, v, t]) => `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${t}</div></div>`).join("");
+    return;
+  }
   const m = [
     ["Success rate", ran ? pct(R.success_rate) : "—", ran ? `theory ${pct(R.theory)}` : "Grover did not run"],
     ["Valid plans", `${R.valid.length} of ${R.n_states}`, `random guess ${pct(R.random_guess)}`],
@@ -576,7 +700,6 @@ function renderMetrics() {
     ["Qubits", R.qubits, `${R.courses.length} courses + ${R.rules.filter((r) => r.on).length} checkers`],
   ];
   $("#metrics").innerHTML = m.map(([k, v, s]) => `<div class="metric"><div class="k">${k}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join("");
-  flash($("#metrics"));
 }
 
 // ---------------------------------------------------------------- timetable
@@ -599,8 +722,9 @@ function renderViews() {
 }
 
 function currentPlan() {
-  if (S.shown) return S.shown;
+  if (S.shown && R.plans[S.shown]) return S.shown;
   if (R.answer) return R.answer;
+  if (R.pending && lastFinal?.answer && R.valid.includes(lastFinal.answer)) return lastFinal.answer;
   if (R.valid.length) return R.valid[0];
   return "0".repeat(R.courses.length);
 }
@@ -732,14 +856,31 @@ function drawInto(el, fn) {
   draw();
 }
 
-function renderCurve() {
+async function getCurve(r) {
+  if (LAZY.curves.has(r.key)) return LAZY.curves.get(r.key);
+  const body = JSON.parse(r._k || JSON.stringify(payload()));
+  const data = await (await post("/api/curve", body)).json();
+  LAZY.curves.set(r.key, data.curve);
+  return data.curve;
+}
+
+async function showCurve() {
+  const r = R;
+  if (LAZY.curves.has(r.key)) { renderCurve(LAZY.curves.get(r.key)); return; }
+  $("#curve").classList.add("redrawing");
+  try { const rows = await getCurve(r); if (R === r) renderCurve(rows); }
+  catch (e) { if (R === r) $("#curve").innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
+  finally { if (R === r) $("#curve").classList.remove("redrawing"); }
+}
+
+function renderCurve(rows) {
   const el = $("#curve");
-  if (!R.curve) {
+  if (!rows) {
     el.innerHTML = `<p class="hint" style="padding:20px 0">The curve appears when the problem has at least one rule or preference and a valid plan.</p>`;
     $("#curveTable").innerHTML = "";
     return;
   }
-  const rows = R.curve, M = R.valid.length, N = R.n_states, theta = Math.asin(Math.sqrt(M / N));
+  const M = R.valid.length, N = R.n_states, theta = Math.asin(Math.sqrt(M / N));
   const kmax = rows[rows.length - 1].k;
   drawInto(el, (W, H) => {
     const L = 40, Rm = 14, T = 14, B = 34, x = (k) => L + (k / kmax) * (W - L - Rm), y = (p) => T + (1 - p) * (H - T - B);
@@ -761,39 +902,42 @@ function renderCurve() {
   $("#curveTable").innerHTML = `<div class="scroll"><table class="data"><thead><tr><th>Rounds</th><th>P(valid), simulation</th><th>Theory</th></tr></thead><tbody>${rows.map((r) => `<tr${r.k === R.rounds ? ' style="font-weight:700"' : ""}><td>${r.k}${r.k === R.best_rounds ? " (best)" : ""}</td><td>${pct(r.p)}</td><td>${pct(r.theory)}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
-function scheduleCircuit() {
-  clearTimeout(circTimer);
-  circTimer = setTimeout(loadCircuit, 150);
+async function getCircuit(key) {
+  if (LAZY.circuits.has(key)) return LAZY.circuits.get(key);
+  for (let wait = 150; ; wait = Math.min(wait * 1.5, 1000)) {        // 202 while the worker draws it
+    const r = await fetch(`/api/circuit/${key}`);
+    if (r.status === 200) {
+      const url = URL.createObjectURL(await r.blob());
+      LAZY.circuits.set(key, url);
+      if (LAZY.circuits.size > 40) { const [k0, u0] = LAZY.circuits.entries().next().value; URL.revokeObjectURL(u0); LAZY.circuits.delete(k0); }
+      return url;
+    }
+    if (r.status !== 202) throw new Error((await r.json().catch(() => ({}))).error || `Server error ${r.status}`);
+    await new Promise((ok) => setTimeout(ok, wait));
+  }
 }
 
-async function loadCircuit() {
-  const id = ++circId;
-  const box = $("#circuit");
-  if (!R || (!R.rules.some((r) => r.on) && !nPrefs(R))) {
+async function showCircuit() {
+  const r = R, c = r.circuit, box = $("#circuit");
+  if (!c) {
+    box.classList.remove("redrawing");
     box.innerHTML = `<span class="hint">No rules or preferences, so there is no oracle to draw.</span>`;
     $("#circHint").textContent = "";
     return;
   }
-  box.classList.add("redrawing");                       // keep the previous drawing, dimmed
-  $("#circHint").textContent = "Redrawing for your change…";
-  try {
-    const r = await post("/api/circuit", payload());
-    const rounds = r.headers.get("X-Rounds");
-    const blob = await r.blob();
-    if (id !== circId) return;
-    if (circUrl) URL.revokeObjectURL(circUrl);
-    circUrl = URL.createObjectURL(blob);
-    box.innerHTML = `<img alt="The full Grover circuit for this problem" src="${circUrl}">`;
-    const n = R.courses.length, q = R.qubits;
-    $("#circHint").textContent = `Hadamards, then ${rounds} × (oracle + diffuser), then measurement. `
+  const done = (url) => {
+    if (R !== r) return;
+    if (box.querySelector("img")?.getAttribute("src") !== url) box.innerHTML = `<img alt="The full Grover circuit for this problem" src="${url}">`;
+    box.classList.remove("redrawing");
+    const n = r.courses.length, q = r.qubits;
+    $("#circHint").textContent = `Hadamards, then ${c.rounds} × (oracle + diffuser), then measurement. `
       + `Qubits 0–${n - 1} are the courses${q > n ? `, ${n}–${q - 1} the rule checkers` : ""}. Scroll sideways to see it all.`;
-  } catch (e) {
-    if (id !== circId) return;
-    box.innerHTML = `<span class="hint">${esc(e.message)}</span>`;
-    $("#circHint").textContent = "";
-  } finally {
-    if (id === circId) box.classList.remove("redrawing");
-  }
+  };
+  if (LAZY.circuits.has(c.key)) { done(LAZY.circuits.get(c.key)); return; }
+  box.classList.add("redrawing");                    // the previous drawing stays, dimmed
+  $("#circHint").textContent = "Drawing the circuit for your change…";
+  try { done(await getCircuit(c.key)); }
+  catch (e) { if (R === r) { box.classList.remove("redrawing"); box.innerHTML = `<span class="hint">${esc(e.message)}</span>`; } }
 }
 
 // ---------------------------------------------------------------- run step + real hardware
@@ -897,9 +1041,14 @@ function renderHwJob() {
 }
 
 // ---------------------------------------------------------------- saved results
-async function loadResults() {
-  let data;
-  try { data = await (await fetch("/api/results")).json(); } catch (e) { return; }
+let resultsShown = false;
+async function showResults() {
+  if (resultsShown) return;
+  if (!LAZY.results) {
+    try { LAZY.results = await (await fetch("/api/results")).json(); } catch (e) { return; }
+  }
+  resultsShown = true;
+  const data = LAZY.results;
   const hw = data.hardware;
   if (hw) {
     $("#hwTitle").textContent = `IBM run on ${hw.backend}`;
@@ -1226,19 +1375,27 @@ function loadDefaults(mode = "example") {
 }
 
 async function start() {
+  let boot = null;
+  try { boot = JSON.parse($("#boot").textContent); } catch (e) { /* fall back to fetching */ }
   try {
-    D = await (await fetch("/api/defaults")).json();
+    D = boot?.defaults || await (await fetch("/api/defaults")).json();
   } catch (e) {
     setStatus("err", "Could not reach the server. Is `python -m frontend.app` running?");
     return;
   }
   loadMem();
   wire();
-  initTabs(() => {});
+  initTabs(renderTab);
   loadDefaults();
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) document.querySelector("svg.logo")?.pauseAnimations?.();
-  runSolve();
-  loadResults();
+  const k = JSON.stringify(payload());
+  if (boot?.result) {                       // the server precomputed the example: show it at once
+    boot.result._k = k;
+    cacheSet(k, boot.result);
+    applyResult(boot.result, 0);
+  } else {
+    preview();
+    runSolve();
+  }
   renderRunStep();
 }
 

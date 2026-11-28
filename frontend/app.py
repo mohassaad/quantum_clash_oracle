@@ -11,7 +11,9 @@ then open http://127.0.0.1:8000.  Set PORT / HOST to change where it listens
 The page (templates/index.html + static/) talks to this small JSON API:
   GET  /api/defaults   the repo's example problem, days and slots
   POST /api/solve      rules + Grover result + timetable clashes + interference curve
-  POST /api/circuit    PNG drawing of the full Grover circuit
+  POST /api/circuit    PNG drawing of the full Grover circuit (blocking)
+  GET  /api/circuit/<key>  the same drawing by key: PNG when ready, 202 while it is drawn in the background
+  POST /api/curve      probability of a valid plan after each round (loaded lazily by the page)
   GET  /api/results    saved results/ files (real IBM run, noise sweep, ledger)
   GET  /api/hardware            can this server use a real IBM chip? (never shows credentials)
   POST /api/hardware/run        submit the problem to a real chip (returns at once)
@@ -20,6 +22,7 @@ All quantum work is done by backend/ (Qiskit).
 """
 import os
 import sys
+import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,7 +31,7 @@ if str(ROOT) not in sys.path:
 
 from flask import Flask, Response, jsonify, render_template, request  # noqa: E402
 
-from frontend import hardware_jobs, service  # noqa: E402
+from frontend import drawing, hardware_jobs, service  # noqa: E402
 
 app = Flask(__name__)
 app.json.sort_keys = False
@@ -53,7 +56,10 @@ def _payload():
 
 @app.get("/")
 def index():
-    return render_template("index.html")
+    # The defaults (and the default result, once precomputed) are embedded in the page,
+    # so the first view needs no extra round trip.
+    boot = {"defaults": service.defaults(), "result": service.boot_result()}
+    return render_template("index.html", boot=boot)
 
 
 @app.get("/favicon.svg")
@@ -77,6 +83,22 @@ def api_circuit():
     p = _payload()
     return Response(service.circuit_png(p), mimetype="image/png",
                     headers={"X-Rounds": str(service.circuit_rounds(p))})
+
+
+@app.get("/api/circuit/<key>")
+def api_circuit_key(key):
+    try:
+        png = drawing.get(key)
+    except KeyError:
+        return jsonify(error="unknown circuit"), 404
+    if png is None:
+        return jsonify(status="drawing"), 202
+    return Response(png, mimetype="image/png", headers={"Cache-Control": "private, max-age=3600"})
+
+
+@app.post("/api/curve")
+def api_curve():
+    return jsonify(curve=service.curve_for(_payload()))
 
 
 @app.get("/api/results")
@@ -106,6 +128,8 @@ def api_hardware_job(job_id):
 def main():
     host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", "8000"))
+    drawing.start_pool()                                              # circuit drawings in their own process
+    threading.Thread(target=service.warm_up, daemon=True).start()     # precompute the default problem
     print(f"Timetable Clash Oracle: open http://{'127.0.0.1' if host == '0.0.0.0' else host}:{port}")
     app.run(host=host, port=port, threaded=True, debug=False)
 

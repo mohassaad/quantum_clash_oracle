@@ -45,9 +45,9 @@ h3{font:600 13px/1.3 var(--sans);text-transform:uppercase;letter-spacing:.08em;c
 .dg{display:inline-block;height:1.05em;overflow:hidden;vertical-align:top;transition:opacity 200ms var(--ease),transform 200ms var(--ease)}
 .dg.enter{opacity:0;transform:translate3d(0,.35em,0)}
 .reel{display:flex;flex-direction:column;will-change:transform;transform:translate3d(0,calc(var(--b,0) * -1.05em),0);
-  transition:transform 230ms cubic-bezier(.2,.75,.25,1) var(--d,0ms)}
+  transition:transform 200ms cubic-bezier(.2,.75,.25,1) var(--d,0ms)}
 .reel span{display:block;height:1.05em;line-height:1.05em;text-align:center}
-.ketr{transition:transform 230ms var(--ease)}
+.ketr{transition:transform 220ms var(--ease)}
 @media (prefers-reduced-motion:reduce){.dg,.reel,.ketr{transition:none}}
 .pill{font-size:14px;color:var(--p,var(--mute))}
 @media (max-width:640px){.answer{text-align:left}}
@@ -98,7 +98,7 @@ h3{font:600 13px/1.3 var(--sans);text-transform:uppercase;letter-spacing:.08em;c
 .ac li.none{cursor:default;color:var(--mute);font-size:12.5px}
 
 /* controls */
-input[type=text],input[type=number],select{font:inherit;font-size:14px;color:var(--ink);background:var(--field);border:1px solid var(--line2);border-radius:4px;padding:6px 8px;min-height:34px;transition:border-color .15s}
+input[type=text],input[type=number],select{font:inherit;font-size:14px;color:var(--ink);background:var(--field);border:1px solid var(--line2);border-radius:4px;padding:6px 8px;min-height:34px}
 input[type=text]::placeholder{color:var(--faint)}
 input[type=text]:hover,select:hover{border-color:var(--mute)}
 input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
@@ -279,7 +279,7 @@ table.data{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-num
 .tb-tabs{position:absolute;inset:0;display:flex;padding:0 var(--pad)}
 .tb-tab{flex:0 0 var(--tab-w);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
   background:none;border:0;padding:0;color:var(--ink2);font:500 11px/1 var(--sans);letter-spacing:.01em;border-radius:999px;
-  -webkit-tap-highlight-color:transparent;transition:color .15s}
+  -webkit-tap-highlight-color:transparent}
 .tb-tab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .tb-tab svg .fill{fill:currentColor;stroke:none}
 .tb-tab[aria-selected=true],.tb-tab.under{color:var(--accent)}
@@ -353,3 +353,14 @@ table.data{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-num
 .ask{position:fixed;z-index:70;background:var(--paper);border:1px solid var(--line2);border-radius:4px;box-shadow:0 12px 30px rgba(30,25,15,.18);padding:12px 14px;max-width:320px;font-size:13.5px}
 .ask p{margin:0 0 10px;color:var(--ink2)}
 .ask-row{display:flex;gap:8px;align-items:center}
+
+/* optimistic UI: the classical part is already updated, Grover's part waits (skeleton, not a spinner) */
+.sk{display:inline-block;width:2.4em;height:.62em;border-radius:2px;background:var(--line2);vertical-align:middle;animation:skp .8s ease-in-out infinite alternate}
+@keyframes skp{from{opacity:.35}to{opacity:.9}}
+#answer .digits{transition:opacity 150ms var(--ease)}
+#answer.pending .digits{opacity:.3}
+.result .tips,.result .changes{transition:opacity 150ms var(--ease)}
+.result.pending .tips,.result.pending .changes{opacity:.45}
+.fig{transition:opacity 150ms var(--ease)}
+.fig.redrawing{opacity:.4}
+@media (prefers-reduced-motion:reduce){.sk{animation:none;opacity:.6}}
