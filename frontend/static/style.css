@@ -443,3 +443,17 @@ html.vt-theme::view-transition-group(shot-noise){z-index:3;animation:none}
 html.vt-theme::view-transition-new(shot-noise),html.vt-theme::view-transition-old(shot-noise){animation:none}
 .shot-noise i{position:absolute;left:-1.5px;top:-1.5px;width:3px;height:3px;border-radius:50%;background:var(--title-hi);opacity:0;will-change:transform,opacity}
 .theme-veil{position:fixed;inset:0;z-index:90;pointer-events:none}
+
+/* notification badges on the tab bar (above the lens layer, so the glass never covers them) */
+.tb-badges{position:absolute;inset:0;pointer-events:none;z-index:3}
+.tb-badge{position:absolute;top:7px;left:calc(var(--pad) + var(--i) * var(--tab-w) + var(--tab-w) / 2 + 5px);
+  min-width:17px;height:17px;padding:0 4px;border-radius:999px;display:grid;place-items:center;
+  background:var(--bad);color:#fff;font:600 10.5px/1 var(--sans);font-variant-numeric:tabular-nums;
+  box-shadow:0 0 0 2px var(--bg);transform:scale(1);transition:transform 180ms cubic-bezier(.3,1.5,.5,1),opacity 150ms var(--ease)}
+.tb-badge[hidden]{display:grid!important;transform:scale(.4);opacity:0}
+.tb-badge.bump{animation:badge-bump 220ms cubic-bezier(.3,1.5,.5,1)}
+@keyframes badge-bump{0%{transform:scale(.6)}100%{transform:scale(1)}}
+/* a toast with a button */
+.toast.has-action{pointer-events:auto}
+.toast button{margin-left:10px;background:none;border:0;padding:0;color:inherit;font:600 12.5px/1 var(--sans);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.tb-badge{transition:none}.tb-badge.bump{animation:none}}
