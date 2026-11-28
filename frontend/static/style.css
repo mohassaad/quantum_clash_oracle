@@ -260,7 +260,7 @@ table.data{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-num
    pill, or it could only refract the pill instead of the page behind it.
    ====================================================================== */
 .tabbar{--tab-w:96px;--bar-h:62px;--lens-w:108px;--lens-h:74px;--pad:5px;
-  position:fixed;z-index:50;left:0;right:0;margin:0 auto;bottom:calc(30px + env(safe-area-inset-bottom));
+  position:fixed;z-index:50;left:0;right:0;margin:0 auto;bottom:calc(40px + env(safe-area-inset-bottom));
   width:calc(3 * var(--tab-w) + 2 * var(--pad));height:var(--bar-h);touch-action:none;user-select:none;-webkit-user-select:none}
 .tb-glass{position:absolute;inset:0;border-radius:999px;
   background:linear-gradient(180deg,rgba(255,255,255,.52),rgba(255,255,255,.22) 55%,rgba(255,255,255,.30));
@@ -302,6 +302,14 @@ table.data{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-num
 .defs{position:absolute;width:0;height:0;overflow:hidden}
 
 @media (prefers-reduced-motion:reduce){
-  .tb-lens-pos.spring,.tb-lens,.tb-tab{transition:none}
+  .tb-lens-pos.spring,.tb-lens,.tb-tab,.toast{transition:none}
   .tb-lens-pos.held .tb-lens{transform:none}
 }
+
+/* notification just under the tab bar */
+.toast{position:fixed;z-index:49;left:50%;bottom:calc(4px + env(safe-area-inset-bottom));transform:translate3d(-50%,-6px,0);opacity:0;
+  max-width:min(92vw,520px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;
+  background:var(--ink);color:var(--paper);font:500 12.5px/1 var(--sans);padding:6px 12px;border-radius:4px;
+  transition:opacity 200ms var(--ease),transform 200ms var(--ease)}
+.toast.show{opacity:1;transform:translate3d(-50%,0,0)}
+.toast b{font-family:var(--mono);font-weight:500}

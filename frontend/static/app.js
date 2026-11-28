@@ -242,6 +242,7 @@ async function runSolve() {
     $("#error").hidden = true;
     $("#result").classList.remove("stale");
     renderResult();
+    toastForResult(R);
     const on = R.rules.filter((r) => r.on).length;
     setStatus("ok", `Up to date · ${R.courses.length} courses · ${on} rule${on === 1 ? "" : "s"} · ${R.prefs.length} preference${R.prefs.length === 1 ? "" : "s"} · ${R.qubits} qubits · ${((performance.now() - t0) / 1000).toFixed(2)} s`);
     scheduleCircuit();
@@ -253,6 +254,22 @@ async function runSolve() {
     $("#result").classList.add("stale");
     setStatus("err", "Not updated: fix the problem shown below");
   }
+}
+
+let toastTimer = null;
+function toast(html) {
+  const el = $("#toast");
+  el.innerHTML = html;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 3500);
+}
+
+function toastForResult(r) {
+  if (r.answer && r.answer_valid) toast(`Solved: <b>${esc(r.answer)}</b> · ${Math.round(100 * r.counts[r.answer] / r.shots)}% on the simulator`);
+  else if (r.answer) toast(`Most frequent plan <b>${esc(r.answer)}</b> is not valid`);
+  else if (!r.valid.length) toast("No valid timetable exists for these rules");
+  else toast("Every plan works: nothing to search");
 }
 
 function setStatus(kind, text) {
@@ -626,12 +643,14 @@ async function runNow() {
   try {
     const body = { ...payload(), hw_shots: Math.min(S.shots, a.max_shots) };
     const job = await (await post("/api/hardware/run", body)).json();
-    if (job.status === "unavailable") { HWA = { ...a, available: false, message: job.message }; renderRunStep(); return; }
+    if (job.status === "unavailable") { HWA = { ...a, available: false, message: job.message }; toast("Real hardware is not set up on this server"); renderRunStep(); return; }
     hwJob = { ...job, names: S.courses.map(short) };
+    toast("Sending the job to IBM Quantum…");
     renderHwJob();
     pollHw();
   } catch (e) {
     hwJob = { status: "error", message: e.message };
+    toast(esc(e.message));
     renderHwJob();
   }
   renderRunStep();
@@ -643,10 +662,21 @@ function pollHw() {
   hwTimer = setTimeout(async () => {
     try {
       const j = await (await fetch(`/api/hardware/job/${hwJob.id}`)).json();
+      const before = hwJob.status;
       hwJob = { ...hwJob, ...j };
+      if (j.status !== before) toastForJob(hwJob);
     } catch (e) { /* network hiccup: try again next tick */ }
     renderHwJob(); renderRunStep(); pollHw();
   }, hwJob.status === "connecting" ? 1500 : 4000);
+}
+
+function toastForJob(j) {
+  if (j.status === "queued") toast(`Job queued on <b>${esc(j.backend)}</b>`);
+  else if (j.status === "running") toast(`Job running on <b>${esc(j.backend)}</b>`);
+  else if (j.status === "done" && j.counts) {
+    const best = Object.keys(j.counts).sort((x, y) => j.counts[y] - j.counts[x])[0];
+    toast(`Done on <b>${esc(j.backend)}</b>: <b>${esc(best)}</b> · ${Math.round(100 * j.success_rate)}% valid`);
+  } else if (j.status === "error") toast("The hardware job failed: see Analysis");
 }
 
 function renderHwJob() {
