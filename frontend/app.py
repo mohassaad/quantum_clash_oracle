@@ -53,6 +53,12 @@ def index():
     return render_template("index.html")
 
 
+@app.get("/favicon.svg")
+@app.get("/logo.svg")
+def logo():
+    return Response(render_template("_logo.svg"), mimetype="image/svg+xml")
+
+
 @app.get("/api/defaults")
 def api_defaults():
     return jsonify(service.defaults())

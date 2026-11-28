@@ -92,3 +92,18 @@ def test_saved_results(client):
     assert r["hardware"]["backend"] == "ibm_marrakesh"
     assert set(r["hardware"]["valid"]) == {"011", "100"}
     assert len(r["noise"]) == 10 and len(r["ledger"]) == 4
+
+
+def test_catalog_for_suggestions(client):
+    cat = client.get("/api/defaults").get_json()["catalog"]
+    names = [c["name"] for c in cat["courses"]]
+    assert "Operating Systems" in names and "Algorithms" in names
+    assert len(names) == len(set(n.lower() for n in names))          # no duplicates
+    algo = next(c for c in cat["courses"] if c["name"] == "Algorithms")
+    assert algo["lecturer"] == "Dr. Karim Nabil" and algo["room"] == "Hall 2"
+    assert "Dr. Tarek Hassan" in cat["lecturer"] and "Lab B2.104" in cat["room"]
+
+
+def test_logo_is_served(client):
+    r = client.get("/logo.svg")
+    assert r.status_code == 200 and r.mimetype == "image/svg+xml" and b"<svg" in r.data

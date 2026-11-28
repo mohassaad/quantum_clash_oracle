@@ -12,6 +12,97 @@ let reqId = 0, circId = 0, timer = null, circTimer = null, circUrl = null, editN
 const S = { courses: [], options: [], disabled: [], extra: [], autoRounds: true, rounds: 2,
             shots: 1024, seed: 7, showFixed: true, view: "all", shown: null };
 
+// ---------------------------------------------------------------- suggestions (autocomplete)
+// Known values = the project's data (from the server) + what this browser has typed before.
+const MEM_KEY = "gucClashOracle.memory.v1";
+const MEM_FIELDS = ["lecturer", "group", "room"];
+let MEM = { courses: [], lecturer: [], group: [], room: [] };
+
+function loadMem() {
+  try {
+    const m = JSON.parse(localStorage.getItem(MEM_KEY) || "null");
+    if (m && typeof m === "object") {
+      MEM = { courses: Array.isArray(m.courses) ? m.courses.filter((c) => c && c.name) : [] };
+      for (const f of MEM_FIELDS) MEM[f] = Array.isArray(m[f]) ? m[f].map(String) : [];
+    }
+  } catch (e) { /* storage blocked: suggestions still work from the project data */ }
+}
+function saveMem() { try { localStorage.setItem(MEM_KEY, JSON.stringify(MEM)); } catch (e) { /* ignore */ } }
+const lc = (v) => String(v || "").trim().toLowerCase();
+
+function knownCourses() {
+  const out = new Map();
+  for (const c of [...MEM.courses, ...D.catalog.courses]) if (lc(c.name) && !out.has(lc(c.name))) out.set(lc(c.name), c);
+  return out;
+}
+function knownValues(f) {
+  const seen = new Map();
+  for (const v of [...D.catalog[f], ...MEM[f], ...MEM.courses.map((c) => c[f]), ...S.courses.map((c) => c[f])]) {
+    if (lc(v) && !seen.has(lc(v))) seen.set(lc(v), String(v).trim());
+  }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b));
+}
+
+function renderDatalists() {
+  $("#dl-name").innerHTML = [...knownCourses().values()].map((c) =>
+    `<option value="${esc(c.name)}" label="${esc([c.lecturer, c.group, c.room].filter(Boolean).join(" · "))}"></option>`).join("");
+  for (const f of MEM_FIELDS) $("#dl-" + f).innerHTML = knownValues(f).map((v) => `<option value="${esc(v)}"></option>`).join("");
+  const mine = MEM.courses.length + MEM_FIELDS.reduce((n, f) => n + MEM[f].length, 0);
+  $("#memoryText").textContent = `Suggestions: ${knownCourses().size} courses, ${knownValues("lecturer").length} doctors` + (mine ? ` · ${mine} remembered from you` : "");
+  $("#forget").hidden = !mine;
+}
+
+function remember(i) {
+  const c = S.courses[i];
+  if (!c) return;
+  const project = new Map(D.catalog.courses.map((x) => [lc(x.name), x]));
+  for (const f of MEM_FIELDS) {
+    const v = String(c[f] || "").trim();
+    if (v && !D.catalog[f].some((x) => lc(x) === lc(v)) && !MEM[f].some((x) => lc(x) === lc(v))) MEM[f] = [v, ...MEM[f]].slice(0, 100);
+  }
+  const name = String(c.name || "").trim();
+  if (name && !/^course \d+$/i.test(name)) {
+    const rec = { name, short: String(c.short || "").trim(), lecturer: String(c.lecturer || "").trim(), group: String(c.group || "").trim(), room: String(c.room || "").trim() };
+    const p = project.get(lc(name));
+    const same = p && MEM_FIELDS.every((f) => lc(p[f]) === lc(rec[f]));
+    MEM.courses = MEM.courses.filter((x) => lc(x.name) !== lc(name));
+    if (!same) MEM.courses = [rec, ...MEM.courses].slice(0, 100);
+  }
+  saveMem();
+  renderDatalists();
+}
+
+function uniqueShort(wanted, i) {
+  const base = String(wanted || "").trim() || short({ name: S.courses[i].name });
+  const taken = new Set(S.courses.filter((_, j) => j !== i).map((c) => lc(short(c))));
+  let s = base, n = 2;
+  while (taken.has(lc(s))) s = base + n++;
+  return s;
+}
+
+// If the name is a known course, fill in its doctor, group and room (with undo).
+function maybeAutofill(i) {
+  const c = S.courses[i];
+  const k = knownCourses().get(lc(c.name));
+  if (!k || c._filledFrom === lc(c.name)) return false;
+  const changes = MEM_FIELDS.filter((f) => k[f] && lc(k[f]) !== lc(c[f]));
+  if (!changes.length) return false;
+  c._undo = Object.fromEntries(["short", ...MEM_FIELDS].map((f) => [f, c[f]]));
+  for (const f of changes) c[f] = k[f];
+  c.short = uniqueShort(k.short, i);
+  c._filledFrom = lc(c.name);
+  const card = document.querySelectorAll("#courses .course")[i];
+  for (const f of ["short", ...MEM_FIELDS]) { const el = card?.querySelector(`[data-f="${f}"]`); if (el) el.value = c[f]; }
+  const note = card?.querySelector(".filled");
+  if (note) {
+    note.innerHTML = `Filled ${changes.map((f) => (f === "lecturer" ? "doctor" : f)).join(", ")} from the saved course “${esc(k.name)}”. <button type="button" class="link" data-undo="${i}">Undo</button>`;
+    note.hidden = false;
+  }
+  renderRulePickers();
+  solve(`Filled ${short(c)} from the saved course ${k.name}`);
+  return true;
+}
+
 // ---------------------------------------------------------------- helpers
 const short = (c) => (c.short || "").trim() || (c.name || "").split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 6).toUpperCase() || "?";
 const color = (i) => D.colors[i % D.colors.length];
@@ -79,18 +170,20 @@ function renderCourses() {
   $("#courses").innerHTML = S.courses.map((c, i) => `
     <div class="course" style="--c:${color(i)}">
       <div class="course-top">
-        <input type="text" class="name" data-i="${i}" data-f="name" value="${esc(c.name)}" aria-label="Course name" maxlength="60">
+        <input type="text" class="name" data-i="${i}" data-f="name" value="${esc(c.name)}" aria-label="Course name" maxlength="60" list="dl-name" autocomplete="off">
         <input type="text" class="short" data-i="${i}" data-f="short" value="${esc(c.short)}" aria-label="Short name" placeholder="Short" maxlength="12">
       </div>
       <div class="course-grid">
-        ${["lecturer", "group", "room"].map((f) => `<label><span class="mini">${f[0].toUpperCase() + f.slice(1)}</span>
-          <input type="text" data-i="${i}" data-f="${f}" value="${esc(c[f])}" maxlength="60"></label>`).join("")}
+        ${["lecturer", "group", "room"].map((f) => `<label><span class="mini">${{ lecturer: "Doctor", group: "Student group", room: "Room" }[f]}</span>
+          <input type="text" data-i="${i}" data-f="${f}" value="${esc(c[f])}" maxlength="60" list="dl-${f}" autocomplete="off"></label>`).join("")}
       </div>
+      <div class="filled" hidden></div>
       <div class="course-foot">
         <label class="check"><input type="checkbox" data-pref="${i}" ${c.prefer ? "checked" : ""}> Prefers slot A (${esc(prefLabel)})</label>
         <button type="button" class="remove" data-del="${i}" ${S.courses.length <= D.limits.min_courses ? "disabled" : ""}>Remove</button>
       </div>
     </div>`).join("");
+  renderDatalists();
   $("#addCourse").disabled = S.courses.length >= D.limits.max_courses;
   $("#addCourse").textContent = S.courses.length >= D.limits.max_courses ? `Maximum ${D.limits.max_courses} courses` : "+ Add a course";
   renderRulePickers();
@@ -140,7 +233,7 @@ function renderResult() {
 
 function renderAnswer() {
   const bits = R.answer;
-  $("#bits").innerHTML = bits ? [...bits].map((b, i) => `<span style="--c:${color(i)}">${b}</span>`).join("") : "—";
+  $("#bits").innerHTML = bits ? `<span class="ket">|</span>${[...bits].map((b, i) => `<span class="b" style="--c:${color(i)}">${b}</span>`).join("")}<span class="ket">⟩</span>` : `<span class="ket">|?⟩</span>`;
   const pill = $("#pill");
   if (R.answer && R.answer_valid) { pill.textContent = `Valid timetable · found in ${pct(R.counts[R.answer] / R.shots)} of shots`; pill.style.setProperty("--p", "var(--good)"); }
   else if (R.answer) { pill.textContent = "Most frequent plan is not valid"; pill.style.setProperty("--p", "var(--bad)"); }
@@ -329,9 +422,9 @@ function renderCurve() {
     s += `<line x1="${L}" x2="${W - Rm}" y1="${y(M / N)}" y2="${y(M / N)}" stroke="var(--warn)" stroke-dasharray="5 4"/>`;
     let d = "";
     for (let i = 0; i <= 200; i++) { const k = (i / 200) * kmax; d += (i ? "L" : "M") + x(k).toFixed(1) + "," + y(Math.sin((2 * k + 1) * theta) ** 2).toFixed(1); }
-    s += `<path d="${d}" fill="none" stroke="var(--fixed)" stroke-width="1.5"/>`;
+    s += `<path d="${d}" fill="none" stroke="var(--violet)" stroke-width="2" stroke-opacity=".8"/>`;
     s += `<line x1="${x(R.rounds)}" x2="${x(R.rounds)}" y1="${T}" y2="${H - B}" stroke="var(--blue)" stroke-dasharray="3 3"/>`;
-    for (const r of rows) s += `<circle cx="${x(r.k)}" cy="${y(r.p)}" r="${r.k === R.rounds ? 6 : 4}" fill="${r.k === R.rounds ? "var(--blue)" : "var(--ink)"}"/>`;
+    for (const r of rows) s += `<circle cx="${x(r.k)}" cy="${y(r.p)}" r="${r.k === R.rounds ? 6 : 4}" fill="var(--cyan)" style="filter:drop-shadow(0 0 ${r.k === R.rounds ? 8 : 4}px #3ee6ff)"/>`;
     const lx = Math.min(x(R.rounds) + 8, W - 130);
     s += `<text x="${lx}" y="${T + 12}" style="fill:var(--blue);font-weight:600">your run: ${R.rounds} round${R.rounds === 1 ? "" : "s"}</text>`;
     return s + "</svg>";
@@ -379,7 +472,7 @@ async function loadResults() {
   if (data.noise.length) {
     const series = [...new Set(data.noise.map((r) => r.circuit))];
     const ps = [...new Set(data.noise.map((r) => r.p))].sort((a, b) => a - b);
-    const cols = ["var(--good)", "var(--blue)"];
+    const cols = ["var(--good)", "var(--violet)"];
     drawInto($("#noise"), (W, H) => {
       const L = 40, Rm = 70, T = 14, B = 34, x = (i) => L + (i / (ps.length - 1)) * (W - L - Rm), y = (p) => T + (1 - p) * (H - T - B);
       let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Success rate against noise">`;
@@ -406,10 +499,21 @@ function wire() {
   $("#courses").addEventListener("input", (ev) => {
     const t = ev.target;
     if (t.dataset.f) {
-      S.courses[+t.dataset.i][t.dataset.f] = t.value;
+      const i = +t.dataset.i, c = S.courses[i];
+      c[t.dataset.f] = t.value;
+      if (t.dataset.f === "name" && c._filledFrom && c._filledFrom !== lc(t.value)) c._filledFrom = null;
       if (t.dataset.f === "name" || t.dataset.f === "short") renderRulePickers();
-      solve(`Edited ${short(S.courses[+t.dataset.i])}`);
+      // picking an entry from the suggestion list fills the rest of the card straight away
+      if (t.dataset.f === "name" && (ev.inputType === "insertReplacementText" || ev.inputType === undefined) && maybeAutofill(i)) return;
+      solve(`Edited ${short(c)}`);
     }
+  });
+  $("#courses").addEventListener("change", (ev) => {
+    const t = ev.target;
+    if (!t.dataset.f) return;
+    const i = +t.dataset.i;
+    if (t.dataset.f === "name") maybeAutofill(i);
+    remember(i);
   });
   $("#courses").addEventListener("change", (ev) => {
     const t = ev.target;
@@ -422,6 +526,20 @@ function wire() {
   $("#courses").addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-del]");
     if (b) removeCourse(+b.dataset.del);
+    const u = ev.target.closest("[data-undo]");
+    if (u) {
+      const i = +u.dataset.undo, c = S.courses[i];
+      if (c && c._undo) Object.assign(c, c._undo);
+      const name = c.name;
+      c._undo = null;
+      renderCourses();
+      solve(`Undid the fill for ${name}`);
+    }
+  });
+  $("#forget").addEventListener("click", () => {
+    MEM = { courses: [], lecturer: [], group: [], room: [] };
+    saveMem();
+    renderDatalists();
   });
   $("#addCourse").addEventListener("click", () => {
     if (S.courses.length >= D.limits.max_courses) return;
@@ -495,7 +613,7 @@ function loadDefaults() {
   S.courses = D.courses.map((c) => ({ ...c }));
   S.options = D.options.map((o) => [...o]);
   S.disabled = []; S.extra = []; S.autoRounds = true; S.rounds = 2; S.shots = 1024; S.seed = 7; S.showFixed = true; S.view = "all"; S.shown = null;
-  const opts = D.days.flatMap((d) => D.slots.map((s, k) => `<option value="${d}|${k + 1}">${d} · ${s.label} (${s.time})</option>`)).join("");
+  const opts = D.days.flatMap((d) => D.slots.map((s, k) => `<option value="${d}|${k + 1}" title="${s.time}">${d} · ${s.label} · ${s.time.split("–")[0]}</option>`)).join("");
   for (const b of [0, 1]) { $("#opt" + b).innerHTML = opts; $("#opt" + b).value = S.options[b].join("|"); }
   $("#roundsAuto").setAttribute("aria-pressed", "true"); $("#roundsManual").setAttribute("aria-pressed", "false"); $("#stepper").hidden = true;
   $("#shots").value = "1024"; $("#showFixed").checked = true;
@@ -510,8 +628,10 @@ async function start() {
     setStatus("err", "Could not reach the server. Is `python -m frontend.app` running?");
     return;
   }
+  loadMem();
   wire();
   loadDefaults();
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) document.querySelector("svg.logo")?.pauseAnimations?.();
   runSolve();
   loadResults();
 }

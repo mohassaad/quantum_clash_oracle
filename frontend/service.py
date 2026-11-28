@@ -203,9 +203,9 @@ def circuit_png(p):
         raise ProblemError(str(e))
     with api.QISKIT_LOCK:
         qc = api.build(n, pairs, p["prefs"], 1, measure=True, barriers=True)
-        fig = qc.draw("mpl", fold=-1)
+        fig = qc.draw("mpl", fold=-1, style="iqp-dark")
         buf = io.BytesIO()
-        fig.savefig(buf, format="png", dpi=110, bbox_inches="tight")
+        fig.savefig(buf, format="png", dpi=110, bbox_inches="tight", facecolor=fig.get_facecolor())
         plt.close(fig)
     return buf.getvalue()
 
@@ -249,4 +249,18 @@ def defaults():
         "limits": {"min_courses": api.MIN_COURSES, "max_courses": api.MAX_COURSES,
                    "max_qubits": api.MAX_QUBITS},
         "colors": tt.COLORS,
+        "catalog": catalog(),
     }
+
+
+def catalog():
+    """Everything already known in the project, for autocomplete: whole courses and single values."""
+    seen, courses = set(), []
+    for c in sw.DEFAULT_COURSES + [dict(f, short="") for f in sw.FIXED_CLASSES]:
+        k = c["name"].strip().lower()
+        if k and k not in seen:
+            seen.add(k)
+            courses.append({f: c.get(f, "") for f in TEXT_FIELDS})
+    values = lambda f: sorted({c[f] for c in courses if c.get(f)}, key=str.lower)
+    return {"courses": courses, "lecturer": values("lecturer"),
+            "group": values("group"), "room": values("room")}
