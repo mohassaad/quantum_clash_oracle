@@ -286,7 +286,7 @@ def circuit_spec(p, pairs=None):
     if not pairs and not p["prefs"] and not p["prefs_b"]:
         return None
     return {"n": len(p["courses"]), "pairs": [list(x) for x in pairs], "prefs": list(p["prefs"]),
-            "prefs_b": list(p["prefs_b"]), "rounds": circuit_rounds(p)}
+            "prefs_b": list(p["prefs_b"]), "rounds": circuit_rounds(p), "style": "iqp-dark"}
 
 
 def circuit_rounds(p):
