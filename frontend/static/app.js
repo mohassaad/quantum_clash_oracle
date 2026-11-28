@@ -484,9 +484,51 @@ function renderResult() {
   renderCurve();
 }
 
+// Odometer: each digit is a reel (0, 1, ?) that scrolls vertically. When the number of digits
+// changes, new digits fade in and the closing ket slides to its new place (FLIP), so the width
+// animates with transforms only and the layout changes once, before the animation starts.
+function renderBits(bits) {
+  const box = $("#bits");
+  let digits = box.querySelector(".digits");
+  const first = !digits;
+  if (first) {
+    box.innerHTML = `<span class="ket">|</span><span class="digits"></span><span class="ket ketr">⟩</span>`;
+    digits = box.querySelector(".digits");
+  }
+  box.setAttribute("aria-label", bits ? `Grover's answer: ${bits}` : "No answer");
+  const ketr = box.querySelector(".ketr");
+  const x0 = ketr.getBoundingClientRect().left;
+  const want = bits ? [...bits] : ["?"];
+  const have = [...digits.children];
+  while (have.length > want.length) have.pop().remove();
+  for (let k = have.length; k < want.length; k++) {
+    const d = document.createElement("span");
+    d.className = "dg" + (first ? "" : " enter");
+    d.setAttribute("aria-hidden", "true");
+    d.innerHTML = `<span class="reel"><span>0</span><span>1</span><span>?</span></span>`;
+    d.style.setProperty("--b", want[k] === "1" ? 1 : want[k] === "?" ? 2 : 0);
+    digits.appendChild(d);
+    have.push(d);
+  }
+  want.forEach((ch, k) => {
+    const d = have[k];
+    d.style.setProperty("--d", `${Math.min(k, 6) * 12}ms`);          // small stagger, still under 250 ms
+    d.style.setProperty("--b", ch === "1" ? 1 : ch === "?" ? 2 : 0);
+  });
+  if (first || reduceMotion.matches) return;
+  const dx = x0 - ketr.getBoundingClientRect().left;
+  if (dx) {
+    ketr.style.transition = "none";
+    ketr.style.transform = `translate3d(${dx}px,0,0)`;
+  }
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    ketr.style.transition = ""; ketr.style.transform = "";
+    digits.querySelectorAll(".enter").forEach((d) => d.classList.remove("enter"));
+  }));
+}
+
 function renderAnswer() {
-  const bits = R.answer;
-  $("#bits").innerHTML = bits ? `<span class="ket">|</span>${[...bits].map((b, i) => `<span class="b" style="--c:${color(i)}">${b}</span>`).join("")}<span class="ket">⟩</span>` : `<span class="ket">|?⟩</span>`;
+  renderBits(R.answer);
   const pill = $("#pill");
   if (R.answer && R.answer_valid) { pill.textContent = `Valid timetable · found in ${pct(R.counts[R.answer] / R.shots)} of shots`; pill.style.setProperty("--p", "var(--accent)"); }
   else if (R.answer) { pill.textContent = "Most frequent plan is not valid"; pill.style.setProperty("--p", "var(--bad)"); }
