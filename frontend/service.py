@@ -74,8 +74,11 @@ def parse_problem(data):
         raise ProblemError("the two candidate slots must be different")
 
     prefs = sorted({int(q) for q in data.get("prefs") or []})
-    if any(not 0 <= q < n for q in prefs):
+    prefs_b = sorted({int(q) for q in data.get("prefs_b") or []})
+    if any(not 0 <= q < n for q in prefs + prefs_b):
         raise ProblemError("a preference refers to a course that does not exist")
+    if set(prefs) & set(prefs_b):
+        raise ProblemError("a course cannot prefer both slot A and slot B")
 
     rounds = data.get("rounds")
     if rounds is not None:
@@ -90,6 +93,7 @@ def parse_problem(data):
         "courses": courses,
         "options": options,
         "prefs": prefs,
+        "prefs_b": prefs_b,
         "disabled": sorted({_pair(p, n) for p in data.get("disabled") or []}),
         "extra": sorted({_pair(p, n) for p in data.get("extra") or []}),
         "rounds": rounds,
@@ -125,17 +129,18 @@ def all_plans(n):
 # Solve
 # ---------------------------------------------------------------------------
 def solve_problem(p):
-    courses, options, prefs = p["courses"], p["options"], p["prefs"]
+    courses, options, prefs, prefs_b = p["courses"], p["options"], p["prefs"], p["prefs_b"]
     n = len(courses)
     rules = active_rules(p)
     pairs = _on_pairs(rules)
     names = [c["short"] for c in courses]
     try:
-        api.check_size(n, pairs, prefs)
+        api.check_size(n, pairs, prefs, prefs_b)
     except ValueError as e:
         raise ProblemError(str(e))
 
-    res = api.solve(n, pairs, prefs, shots=p["shots"], rounds=p["rounds"], seed=p["seed"], names=names)
+    res = api.solve(n, pairs, prefs, shots=p["shots"], rounds=p["rounds"], seed=p["seed"], names=names,
+                    prefs_b=prefs_b)
     counts = res["counts"]
     answer = max(counts, key=counts.get) if counts else None
 
@@ -154,8 +159,8 @@ def solve_problem(p):
         plans[plan] = [[i, j, why] for i, j, why in tt.find_clashes(entries)]
 
     curve = None
-    if res["valid"] and (pairs or prefs):
-        oracle = api.make_oracle(n, pairs, prefs)
+    if res["valid"] and (pairs or prefs or prefs_b):
+        oracle = api.make_oracle(n, pairs, prefs, prefs_b)
         with api.QISKIT_LOCK:
             rows = interference_table(oracle, max_rounds=max(2 * res["best_rounds"] + 2, res["rounds"]),
                                       n_decision=n, n_qubits=n + len(pairs))
@@ -163,12 +168,14 @@ def solve_problem(p):
                  for r in rows]
 
     return {
-        "stage": 2 if prefs else 1,
-        "courses": [{**c, "color": tt.COLORS[i % len(tt.COLORS)], "prefer": i in prefs}
+        "stage": 2 if prefs or prefs_b else 1,
+        "courses": [{**c, "color": tt.COLORS[i % len(tt.COLORS)], "prefer": i in prefs,
+                     "prefer_slot": "A" if i in prefs else "B" if i in prefs_b else None}
                     for i, c in enumerate(courses)],
         "options": [list(o) for o in options],
         "rules": rules,
         "prefs": prefs,
+        "prefs_b": prefs_b,
         "qubits": res["qubits"],
         "n_states": res["n_states"],
         "classical_checks": res["classical_checks"],
@@ -197,7 +204,7 @@ def circuit_rounds(p):
     pairs = _on_pairs(active_rules(p))
     if p["rounds"] is not None:
         return p["rounds"]
-    valid, _ = classical_valid_plans(pairs, prefer_0=p["prefs"], n_decision=n)
+    valid, _ = classical_valid_plans(pairs, prefer_0=p["prefs"], n_decision=n, prefer_1=p["prefs_b"])
     return optimal_rounds(len(valid), 2 ** n) if valid else 1
 
 
@@ -209,15 +216,15 @@ def circuit_png(p):
 
     n = len(p["courses"])
     pairs = _on_pairs(active_rules(p))
-    if not pairs and not p["prefs"]:
+    if not pairs and not p["prefs"] and not p["prefs_b"]:
         raise ProblemError("no rules and no preferences: there is no oracle to draw")
     try:
-        api.check_size(n, pairs, p["prefs"])
+        api.check_size(n, pairs, p["prefs"], p["prefs_b"])
     except ValueError as e:
         raise ProblemError(str(e))
     rounds = circuit_rounds(p)
     with api.QISKIT_LOCK:
-        qc = api.build(n, pairs, p["prefs"], rounds, measure=True, barriers=True)
+        qc = api.build(n, pairs, p["prefs"], rounds, measure=True, barriers=True, prefs_b=p["prefs_b"])
         fig = qc.draw("mpl", fold=-1, style="bw")
         buf = io.BytesIO()
         dpi = 90 if qc.size() < 400 else 60
@@ -233,15 +240,15 @@ def hardware_run(p, shots=hj.MAX_SHOTS):
     """Submit the problem to a real IBM chip. Never blocks on IBM; poll hardware_jobs.status()."""
     from backend.grover import optimal_rounds
 
-    n, prefs = len(p["courses"]), p["prefs"]
+    n, prefs, prefs_b = len(p["courses"]), p["prefs"], p["prefs_b"]
     pairs = _on_pairs(active_rules(p))
     try:
-        api.check_size(n, pairs, prefs)
+        api.check_size(n, pairs, prefs, prefs_b)
     except ValueError as e:
         raise ProblemError(str(e))
-    if not pairs and not prefs:
+    if not pairs and not prefs and not prefs_b:
         raise ProblemError("no rules and no preferences: there is nothing for Grover to search for")
-    valid, _ = classical_valid_plans(pairs, prefer_0=prefs, n_decision=n)
+    valid, _ = classical_valid_plans(pairs, prefer_0=prefs, n_decision=n, prefer_1=prefs_b)
     if not valid:
         raise ProblemError("no plan obeys every rule, so there is nothing to run on the chip")
     try:
@@ -252,7 +259,7 @@ def hardware_run(p, shots=hj.MAX_SHOTS):
     if not avail["available"]:
         return {"status": "unavailable", "message": avail["message"]}
     rounds = optimal_rounds(len(valid), 2 ** n)
-    qc = api.build(n, pairs, prefs, rounds, measure=True)
+    qc = api.build(n, pairs, prefs, rounds, measure=True, prefs_b=prefs_b)
     try:
         job = hj.submit(qc, qubits=n + len(pairs), shots=shots, valid=valid)
     except ValueError as e:
@@ -297,7 +304,8 @@ def defaults():
         "days": sw.DAYS,
         "slots": [{"label": a, "time": b} for a, b in sw.SLOTS],
         "options": [list(o) for o in sw.DEFAULT_OPTIONS],
-        "courses": [{**c, "prefer": i in sw.DEFAULT_PREFS} for i, c in enumerate(sw.DEFAULT_COURSES)],
+        "courses": [{**c, "prefer": i in sw.DEFAULT_PREFS, "prefer_slot": "A" if i in sw.DEFAULT_PREFS else None}
+                    for i, c in enumerate(sw.DEFAULT_COURSES)],
         "limits": {"min_courses": api.MIN_COURSES, "max_courses": api.MAX_COURSES,
                    "max_qubits": api.MAX_QUBITS},
         "colors": tt.COLORS,

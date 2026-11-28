@@ -44,10 +44,15 @@ def oracle_rules_and_preference(
     prefer_0=PREFER_SLOT_0,
     n_decision=N_DECISION,
     barriers=False,
+    prefer_1=(),
 ):
-    """Stage 2: flip the sign only if all rules pass AND prefer_0 courses pick 0."""
+    """Stage 2: flip the sign only if all rules pass AND prefer_0 courses pick 0
+    (AND prefer_1 courses pick 1; optional, empty by default so older calls are unchanged)."""
     prefer_0 = list(prefer_0)
-    if len(prefer_0) == 0: #if there are no prefered rules we just follow the hard rules only
+    prefer_1 = list(prefer_1)
+    if set(prefer_0) & set(prefer_1):
+        raise ValueError("a course cannot prefer both slot 0 and slot 1")
+    if len(prefer_0) == 0 and len(prefer_1) == 0: #if there are no prefered rules we just follow the hard rules only
         oracle_hard_rules(qc, must_differ, n_decision, barriers)
         return
 
@@ -56,13 +61,15 @@ def oracle_rules_and_preference(
     if barriers:
         qc.barrier() # draw a barrier before the phase flip for clarity in diagrams
         
-    qc.x(prefer_0)                 # option 0 (the preferred choice) turns into |1> so it can act as a control
-    _apply_mcz(qc, checkers + prefer_0)  # phase flip if all rules obeyed AND preferred courses pick option 0
+    if prefer_0:
+        qc.x(prefer_0)             # option 0 (the preferred choice) turns into |1> so it can act as a control
+    _apply_mcz(qc, checkers + prefer_0 + prefer_1)  # phase flip if all rules obeyed AND preferred courses pick their option (prefer_1 is already |1>)
 
     if barriers:
         qc.barrier() # draw a barrier after the phase flip for clarity in diagrams
 
-    qc.x(prefer_0)                 # uncompute the prefer_0 qubits back to their original state
+    if prefer_0:
+        qc.x(prefer_0)             # uncompute the prefer_0 qubits back to their original state
     _toggle_checkers(qc, must_differ, n_decision)               # uncompute checkers 
 
 
