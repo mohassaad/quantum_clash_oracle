@@ -1042,7 +1042,7 @@ async function showCircuit() {
     box.classList.remove("redrawing");
     const n = r.courses.length, q = r.qubits;
     $("#circHint").textContent = `Hadamards, then ${c.rounds} × (oracle + diffuser), then measurement. `
-      + `Qubits 0–${n - 1} are the courses${q > n ? `, ${n}–${q - 1} the rule checkers` : ""}. Scroll sideways to see it all.`;
+      + `Qubits 0–${n - 1} are the courses${q > n ? `, ${n}–${q - 1} the rule checkers` : ""}.`;
   };
   if (LAZY.circuits.has(ckey)) { done(LAZY.circuits.get(ckey)); return; }
   box.classList.add("redrawing");                    // the previous drawing stays, dimmed

@@ -76,7 +76,8 @@ def test_circuit_by_key(client, example):
     keys = r["circuit"]["keys"]
     assert set(keys) == {"light", "dark"} and keys["light"] != keys["dark"]   # one drawing per theme
     light, dark = (client.get(f"/api/circuit/{keys[t]}") for t in ("light", "dark"))
-    assert light.status_code == dark.status_code == 200 and light.data[:4] == b"\x89PNG" and light.data != dark.data
+    assert light.status_code == dark.status_code == 200 and light.data != dark.data
+    assert light.mimetype == "image/svg+xml" and b"<svg" in light.data[:400]          # sharp when scaled
     same = client.post("/api/solve", json={**example, "curve": False, "seed": 99, "shots": 512}).get_json()
     assert same["circuit"]["keys"] == keys                              # shots and seed do not change the drawing
     assert client.get("/api/circuit/0000000000000000").status_code == 404

@@ -43,10 +43,17 @@ def draw_png(spec):
         style = spec.get("style", "iqp-dark")       # the original coloured gates: red H, blue CNOT/X, pink MCZ
         fig = qc.draw("mpl", fold=-1, style=style)
         buf = io.BytesIO()
-        fig.savefig(buf, format="png", dpi=110 if qc.size() < 300 else 70, bbox_inches="tight",
-                    facecolor=spec.get("bg") or fig.get_facecolor())
+        fmt = spec.get("fmt", "png")                # the page asks for SVG: sharp at any size and zoom
+        extra = {} if fmt == "svg" else {"dpi": 110 if qc.size() < 300 else 70}
+        fig.savefig(buf, format=fmt, bbox_inches="tight", facecolor=spec.get("bg") or fig.get_facecolor(), **extra)
         plt.close(fig)
     return buf.getvalue()
+
+
+def mimetype(data):
+    """image/svg+xml or image/png, from the bytes themselves."""
+    head = data[:200].lstrip()
+    return "image/svg+xml" if head.startswith(b"<?xml") or head.startswith(b"<svg") else "image/png"
 
 
 def _warm():
