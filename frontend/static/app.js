@@ -35,18 +35,112 @@ function knownCourses() {
   for (const c of [...MEM.courses, ...D.catalog.courses]) if (lc(c.name) && !out.has(lc(c.name))) out.set(lc(c.name), c);
   return out;
 }
-function knownValues(f) {
+function knownValues(f, except = -1) {
   const seen = new Map();
-  for (const v of [...D.catalog[f], ...MEM[f], ...MEM.courses.map((c) => c[f]), ...S.courses.map((c) => c[f])]) {
+  const cards = S.courses.filter((_, j) => j !== except).map((c) => c[f]);   // the box being typed in doesn't count
+  for (const v of [...D.catalog[f], ...MEM[f], ...MEM.courses.map((c) => c[f]), ...cards]) {
     if (lc(v) && !seen.has(lc(v))) seen.set(lc(v), String(v).trim());
   }
   return [...seen.values()].sort((a, b) => a.localeCompare(b));
 }
 
-function renderDatalists() {
-  $("#dl-name").innerHTML = [...knownCourses().values()].map((c) =>
-    `<option value="${esc(c.name)}" label="${esc([c.lecturer, c.group, c.room].filter(Boolean).join(" · "))}"></option>`).join("");
-  for (const f of MEM_FIELDS) $("#dl-" + f).innerHTML = knownValues(f).map((v) => `<option value="${esc(v)}"></option>`).join("");
+// ---- live suggestion dropdown: recomputed on every keystroke, same in every browser
+const AC = { input: null, items: [], active: -1, el: null };
+const FIELD_LABEL = { name: "course", lecturer: "doctor", group: "student group", room: "room" };
+const hl = (v, k, n) => esc(v.slice(0, k)) + "<mark>" + esc(v.slice(k, k + n)) + "</mark>" + esc(v.slice(k + n));
+const initials = (v) => lc(v).split(/[\s\-&]+/).filter(Boolean).map((w) => w[0]).join("");
+
+function acCandidates(f, i) {
+  if (f === "name") {
+    const mine = new Set(MEM.courses.map((c) => lc(c.name)));
+    return [...knownCourses().values()].map((c) => ({
+      value: c.name, short: c.short || "", mine: mine.has(lc(c.name)),
+      detail: [c.lecturer, c.group, c.room].filter(Boolean).join(" · "),
+    }));
+  }
+  const fromProject = new Set(D.catalog[f].map(lc));
+  return knownValues(f, i).map((v) => {
+    const users = S.courses.filter((c, j) => j !== i && lc(c[f]) === lc(v)).map(short);
+    return { value: v, mine: !fromProject.has(lc(v)),
+             detail: users.length ? `also ${users.join(", ")}: they would clash` : "" };
+  });
+}
+
+function acMatch(item, q) {
+  if (!q) return { score: 5, html: esc(item.value) };
+  const v = item.value, k = lc(v).indexOf(q);
+  if (k === 0) return { score: 0, html: hl(v, 0, q.length) };
+  if (k > 0) return { score: /[\s\-.(&]/.test(v[k - 1]) ? 1 : 2, html: hl(v, k, q.length) };
+  if (initials(v).startsWith(q) || (item.short && lc(item.short).startsWith(q))) return { score: 3, html: esc(v), why: `matches “${q}”` };
+  return null;
+}
+
+function acUpdate(input) {
+  const i = +input.dataset.i, f = input.dataset.f, q = lc(input.value);
+  const rows = acCandidates(f, i)
+    .map((it) => ({ ...it, m: acMatch(it, q) }))
+    .filter((r) => r.m && !(q && lc(r.value) === q))
+    .sort((a, b) => a.m.score - b.m.score || b.mine - a.mine || a.value.localeCompare(b.value))
+    .slice(0, 8);
+  AC.input = input; AC.items = rows; AC.active = rows.length && q ? 0 : -1;
+  if (!AC.el) { AC.el = document.createElement("ul"); AC.el.className = "ac"; AC.el.id = "ac-list"; AC.el.setAttribute("role", "listbox"); }
+  if (!rows.length && !(q.length >= 2 && !acCandidates(f, i).some((r) => lc(r.value) === q))) { acClose(); return; }
+  AC.el.innerHTML = rows.length
+    ? rows.map((r, k) => `<li role="option" id="ac-${k}" data-k="${k}" aria-selected="${k === AC.active}">
+        <span class="acv">${r.m.html}${r.mine ? `<span class="tag">yours</span>` : ""}</span>
+        ${r.detail || r.m.why ? `<span class="sub">${esc([r.m.why, r.detail].filter(Boolean).join(" · "))}</span>` : ""}</li>`).join("")
+    : `<li class="none" aria-disabled="true">New ${FIELD_LABEL[f]}: “${esc(input.value.trim())}” will be remembered for next time</li>`;
+  input.parentElement.appendChild(AC.el);
+  input.setAttribute("aria-expanded", "true");
+  input.setAttribute("aria-controls", "ac-list");
+  acMark();
+}
+
+function acMark() {
+  AC.el?.querySelectorAll("li[data-k]").forEach((li) => li.setAttribute("aria-selected", +li.dataset.k === AC.active));
+  if (AC.input) {
+    if (AC.active >= 0) AC.input.setAttribute("aria-activedescendant", "ac-" + AC.active);
+    else AC.input.removeAttribute("aria-activedescendant");
+  }
+  AC.el?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+}
+
+function acClose() {
+  AC.el?.remove();
+  if (AC.input) { AC.input.setAttribute("aria-expanded", "false"); AC.input.removeAttribute("aria-activedescendant"); }
+  AC.items = []; AC.active = -1;
+}
+
+function acPick(k) {
+  const it = AC.items[k], input = AC.input;
+  if (!it || !input) return;
+  const i = +input.dataset.i, f = input.dataset.f, c = S.courses[i];
+  input.value = it.value;
+  c[f] = it.value;
+  acClose();
+  if (f === "name") {
+    c._filledFrom = null;
+    renderRulePickers();
+    if (!maybeAutofill(i)) solve(`${short(c)}: picked course ${it.value}`);
+  } else {
+    solve(`${short(c)}: ${FIELD_LABEL[f]} set to ${it.value}`);
+  }
+  remember(i);
+}
+
+function acKey(ev) {
+  if (!AC.el?.isConnected || AC.input !== ev.target) {
+    if (ev.key === "ArrowDown") { acUpdate(ev.target); ev.preventDefault(); }
+    return;
+  }
+  const n = AC.items.length;
+  if (ev.key === "ArrowDown" && n) { AC.active = (AC.active + 1) % n; acMark(); ev.preventDefault(); }
+  else if (ev.key === "ArrowUp" && n) { AC.active = (AC.active - 1 + n) % n; acMark(); ev.preventDefault(); }
+  else if (ev.key === "Enter" && AC.active >= 0) { acPick(AC.active); ev.preventDefault(); }
+  else if (ev.key === "Escape") { acClose(); ev.preventDefault(); }
+}
+
+function renderMemory() {
   const mine = MEM.courses.length + MEM_FIELDS.reduce((n, f) => n + MEM[f].length, 0);
   $("#memoryText").textContent = `Suggestions: ${knownCourses().size} courses, ${knownValues("lecturer").length} doctors` + (mine ? ` · ${mine} remembered from you` : "");
   $("#forget").hidden = !mine;
@@ -69,7 +163,7 @@ function remember(i) {
     if (!same) MEM.courses = [rec, ...MEM.courses].slice(0, 100);
   }
   saveMem();
-  renderDatalists();
+  renderMemory();
 }
 
 function uniqueShort(wanted, i) {
@@ -170,12 +264,14 @@ function renderCourses() {
   $("#courses").innerHTML = S.courses.map((c, i) => `
     <div class="course" style="--c:${color(i)}">
       <div class="course-top">
-        <input type="text" class="name" data-i="${i}" data-f="name" value="${esc(c.name)}" aria-label="Course name" maxlength="60" list="dl-name" autocomplete="off">
+        <span class="acwrap"><input type="text" class="name" data-i="${i}" data-f="name" value="${esc(c.name)}" aria-label="Course name" maxlength="60"
+          data-ac role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" spellcheck="false"></span>
         <input type="text" class="short" data-i="${i}" data-f="short" value="${esc(c.short)}" aria-label="Short name" placeholder="Short" maxlength="12">
       </div>
       <div class="course-grid">
         ${["lecturer", "group", "room"].map((f) => `<label><span class="mini">${{ lecturer: "Doctor", group: "Student group", room: "Room" }[f]}</span>
-          <input type="text" data-i="${i}" data-f="${f}" value="${esc(c[f])}" maxlength="60" list="dl-${f}" autocomplete="off"></label>`).join("")}
+          <span class="acwrap"><input type="text" data-i="${i}" data-f="${f}" value="${esc(c[f])}" maxlength="60"
+            data-ac role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" spellcheck="false"></span></label>`).join("")}
       </div>
       <div class="filled" hidden></div>
       <div class="course-foot">
@@ -183,7 +279,8 @@ function renderCourses() {
         <button type="button" class="remove" data-del="${i}" ${S.courses.length <= D.limits.min_courses ? "disabled" : ""}>Remove</button>
       </div>
     </div>`).join("");
-  renderDatalists();
+  acClose();
+  renderMemory();
   $("#addCourse").disabled = S.courses.length >= D.limits.max_courses;
   $("#addCourse").textContent = S.courses.length >= D.limits.max_courses ? `Maximum ${D.limits.max_courses} courses` : "+ Add a course";
   renderRulePickers();
@@ -503,10 +600,17 @@ function wire() {
       c[t.dataset.f] = t.value;
       if (t.dataset.f === "name" && c._filledFrom && c._filledFrom !== lc(t.value)) c._filledFrom = null;
       if (t.dataset.f === "name" || t.dataset.f === "short") renderRulePickers();
-      // picking an entry from the suggestion list fills the rest of the card straight away
-      if (t.dataset.f === "name" && (ev.inputType === "insertReplacementText" || ev.inputType === undefined) && maybeAutofill(i)) return;
+      if (t.matches("[data-ac]")) acUpdate(t);           // live suggestions on every keystroke
       solve(`Edited ${short(c)}`);
     }
+  });
+  $("#courses").addEventListener("focusin", (ev) => { if (ev.target.matches("[data-ac]")) acUpdate(ev.target); });
+  $("#courses").addEventListener("focusout", (ev) => { if (ev.target === AC.input) setTimeout(() => { if (document.activeElement !== AC.input) acClose(); }, 120); });
+  $("#courses").addEventListener("keydown", (ev) => { if (ev.target.matches("[data-ac]")) acKey(ev); });
+  // mousedown (not click) so the input keeps focus while an option is picked
+  $("#courses").addEventListener("mousedown", (ev) => {
+    const li = ev.target.closest(".ac li[data-k]");
+    if (li) { ev.preventDefault(); acPick(+li.dataset.k); }
   });
   $("#courses").addEventListener("change", (ev) => {
     const t = ev.target;
@@ -539,7 +643,7 @@ function wire() {
   $("#forget").addEventListener("click", () => {
     MEM = { courses: [], lecturer: [], group: [], room: [] };
     saveMem();
-    renderDatalists();
+    renderMemory();
   });
   $("#addCourse").addEventListener("click", () => {
     if (S.courses.length >= D.limits.max_courses) return;
