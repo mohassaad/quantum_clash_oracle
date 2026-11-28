@@ -96,7 +96,7 @@ def api_circuit_key(key):
         return jsonify(error="unknown circuit"), 404
     if png is None:
         return jsonify(status="drawing"), 202
-    return Response(png, mimetype="image/png", headers={"Cache-Control": "private, max-age=3600"})
+    return Response(png, mimetype=drawing.mimetype(png), headers={"Cache-Control": "private, max-age=3600"})
 
 
 @app.post("/api/curve")

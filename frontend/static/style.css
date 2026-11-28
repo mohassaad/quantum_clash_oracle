@@ -555,3 +555,8 @@ html{scroll-padding-bottom:var(--reserve)}
   .tb-foot{flex-direction:column;padding:12px 0 4px;align-items:center}
   .tb-foot-label{display:none}
 }
+
+/* the circuit fits the panel width by default (SVG, so it stays sharp) */
+.circuit{overflow:hidden}
+.circuit img{width:100%;max-width:100%;height:auto}
+.tt-top .circ-tools{display:flex;align-items:center;gap:10px}

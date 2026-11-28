@@ -293,7 +293,8 @@ def circuit_spec(p, pairs=None, theme="dark"):
         return None
     look = THEMES.get(theme, THEMES["dark"])
     return {"n": len(p["courses"]), "pairs": [list(x) for x in pairs], "prefs": list(p["prefs"]),
-            "prefs_b": list(p["prefs_b"]), "rounds": circuit_rounds(p), "style": look["style"], "bg": look["bg"]}
+            "prefs_b": list(p["prefs_b"]), "rounds": circuit_rounds(p), "style": look["style"], "bg": look["bg"],
+            "fmt": "svg"}
 
 
 def start_drawing(result, theme):
@@ -325,6 +326,7 @@ def circuit_png(p, theme="dark"):
     spec = circuit_spec(p, pairs, theme)
     if spec is None:
         raise ProblemError("no rules and no preferences: there is no oracle to draw")
+    spec["fmt"] = "png"                          # this endpoint has always returned a PNG
     return drawing.png_now(drawing.spec_key(spec), spec)
 
 
