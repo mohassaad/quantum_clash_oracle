@@ -464,7 +464,7 @@ function setPick(c) {
   renderChips();
   $("#ttView").classList.toggle("picking", !!PICK);
   document.querySelectorAll("#timetable td[data-cell]").forEach((td) => { if (PICK) td.tabIndex = 0; else td.removeAttribute("tabindex"); });
-  $("#pickHint").textContent = PICK ? `Now click a cell for ${short(PICK)} (Esc to cancel).` : "Drag a course onto a cell, or click its name and then a cell.";
+  $("#pickHint").textContent = PICK ? `Now click a cell for ${short(PICK)} (Esc to cancel).` : "";   // the general hint is the row's tooltip
 }
 function placePicked(cell) {
   if (!PICK || !cell) return;
@@ -1180,16 +1180,20 @@ function renderSideStatus() {
 
 function renderIbm() {
   renderSideStatus();
-  const st = ibmState();
-  for (const id of ["ibmCircuit", "ibmAnalysis"]) {
+  const st = ibmState(), j = hwJob;
+  const state = !j ? "" : j.status === "done" && j.counts
+    ? `<a href="#realChip" class="ibm-state done" data-goto-analysis>Done · ${Math.round(100 * j.success_rate)}% valid</a>`
+    : j.status === "error" ? `<span class="ibm-state error" title="${esc(j.message || "")}">Failed</span>`
+    : `<span class="ibm-state busy">${esc(j.status)}</span>`;
+  for (const id of ["ibmCircuit", "ibmTimetable"]) {
     const box = document.getElementById(id);
     if (IBM.confirm === id && st.ok) {
       box.innerHTML = `<span class="ibm-confirm" role="group" aria-label="Confirm the real-hardware run">This uses your free IBM minutes. Run?
         <button type="button" class="btn primary" data-ibm-yes>Run</button><button type="button" class="link" data-ibm-no>Cancel</button></span>`;
       continue;
     }
-    box.innerHTML = `<button type="button" class="btn ibm-btn" data-ibm-run ${st.ok ? "" : "disabled"} aria-describedby="${id}-why">${esc(st.label || "Run on a real IBM quantum computer")}</button>
-      <span class="ibm-why" id="${id}-why">${esc(st.why)}</span>`;
+    box.innerHTML = `<button type="button" class="btn ibm-btn" data-ibm-run aria-disabled="${!st.ok}" title="${esc(st.why)}"
+        aria-describedby="${id}-why">${esc(st.label || "Run on a real IBM quantum computer")}</button><span class="sr" id="${id}-why">${esc(st.why)}</span>${state}`;
   }
 }
 
@@ -1756,9 +1760,12 @@ function wire() {
   $("#modeExample").addEventListener("click", () => setMode("example"));
   $("#modeCustom").addEventListener("click", () => setMode("custom"));
   $("#runBtn").addEventListener("click", runNow);
-  for (const id of ["ibmCircuit", "ibmAnalysis"]) {
+  for (const id of ["ibmCircuit", "ibmTimetable"]) {
     document.getElementById(id).addEventListener("click", (ev) => {
-      if (ev.target.closest("[data-ibm-run]")) { IBM.confirm = id; renderIbm(); document.querySelector(`#${id} [data-ibm-yes]`)?.focus(); }
+      const run = ev.target.closest("[data-ibm-run]");
+      if (ev.target.closest("[data-goto-analysis]")) { ev.preventDefault(); TAB.select(2); setTimeout(() => $("#realChip").scrollIntoView({ block: "start" }), 60); return; }
+      if (run && run.getAttribute("aria-disabled") === "true") return;      // the reason is in the tooltip
+      if (run) { IBM.confirm = id; renderIbm(); document.querySelector(`#${id} [data-ibm-yes]`)?.focus(); }
       else if (ev.target.closest("[data-ibm-yes]")) runHardware();
       else if (ev.target.closest("[data-ibm-no]")) { IBM.confirm = null; renderIbm(); document.querySelector(`#${id} [data-ibm-run]`)?.focus(); }
     });
@@ -1776,7 +1783,7 @@ function loadDefaults(mode = "example") {
   S.disabled = []; S.extra = []; S.autoRounds = true; S.rounds = 2; S.shots = 1024; S.seed = 7; S.showFixed = false; S.view = "all"; S.shown = null;
   $("#modeExample").setAttribute("aria-pressed", mode !== "custom");
   $("#modeCustom").setAttribute("aria-pressed", mode === "custom");
-  $("#modeHint").textContent = mode === "custom"
+  $("#modeSeg").title = mode === "custom"
     ? "Your own timetable: name each course and give its doctor, student group and room. Courses that share one of them get a clash rule."
     : "The four bottleneck courses from the project.";
   const opts = D.days.flatMap((d) => D.slots.map((s, k) => `<option value="${d}|${k + 1}" title="${s.time}">${d} · ${s.label} · ${s.time.split("–")[0]}</option>`)).join("");
