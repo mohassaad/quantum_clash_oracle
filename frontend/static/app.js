@@ -1105,10 +1105,107 @@ function syncThemeToggle() {
   sw.querySelector(".qs-ket").textContent = dark ? "|1⟩" : "|0⟩";
 }
 
+// Switch with a circular reveal from the thumb (View Transitions API), with shot noise at the edge.
+// Fallback: a plain fade. Reduced motion: instant.
+function switchTheme(to) {
+  syncThemeToggle();
+  if (to === theme()) return;
+  const thumb = $("#themeToggle .qs-thumb").getBoundingClientRect();
+  const x = thumb.left + thumb.width / 2 + (to === "dark" ? 32 : -32), y = thumb.top + thumb.height / 2;   // where the thumb lands
+  if (reduceMotion.matches) { applyTheme(to, true); return; }
+  const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  const root = document.documentElement;
+  if (document.startViewTransition) {
+    root.classList.add("vt-theme");
+    let noise = null;
+    const vt = document.startViewTransition(() => { applyTheme(to, true); noise = shotNoiseLayer(); });
+    vt.ready.then(() => {
+      root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+        { duration: 360, easing: "cubic-bezier(.3,.7,.25,1)", pseudoElement: "::view-transition-new(root)" });
+      shotNoise(noise, x, y, r);
+    }).catch(() => {});
+    vt.finished.finally(() => { root.classList.remove("vt-theme"); noise?.remove(); });
+  } else {
+    const veil = document.createElement("div");
+    veil.className = "theme-veil";
+    veil.style.background = getComputedStyle(document.body).backgroundColor;
+    document.body.appendChild(veil);
+    applyTheme(to, true);
+    veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: "ease-out" }).finished.then(() => veil.remove());
+  }
+}
+
+// The dots get their own view-transition group, so the circle's clip does not hide them.
+function shotNoiseLayer() {
+  const layer = document.createElement("div");
+  layer.className = "shot-noise";
+  layer.setAttribute("aria-hidden", "true");
+  document.body.appendChild(layer);
+  return layer;
+}
+function shotNoise(layer, x, y, r) {
+  if (!layer) return;
+  const ease = "cubic-bezier(.3,.7,.25,1)";
+  for (let i = 0; i < 34; i++) {
+    const a = Math.random() * 360, k = 0.97 + Math.random() * 0.05, d = document.createElement("i");
+    layer.appendChild(d);
+    d.animate({ transform: [`translate3d(${x}px,${y}px,0) rotate(${a}deg) translate3d(0,0,0)`,
+                            `translate3d(${x}px,${y}px,0) rotate(${a}deg) translate3d(${r * k}px,0,0)`] },
+      { duration: 360, easing: ease, fill: "forwards" });
+    const o = Array.from({ length: 6 }, () => (Math.random() < 0.5 ? 0 : 0.4 + Math.random() * 0.6));
+    d.animate({ opacity: [0, ...o, 0] }, { duration: 300, delay: Math.random() * 50, fill: "forwards" });
+  }
+}
+
 function initTheme() {
   syncThemeToggle();
   $("#themeColor")?.setAttribute("content", theme() === "dark" ? "#060914" : "#f6f4ee");
-  $("#themeToggle").addEventListener("click", () => applyTheme(theme() === "dark" ? "light" : "dark", true));
+  const sw = $("#themeToggle"), thumb = sw.querySelector(".qs-thumb"), ket = sw.querySelector(".qs-ket");
+  const TRAVEL = 32;
+  let drag = null, fromPointer = false, veil = null;
+
+  // keyboard (Space / Enter on the switch) and any click that did not come from a drag
+  sw.addEventListener("click", () => {
+    if (fromPointer) { fromPointer = false; return; }
+    switchTheme(theme() === "dark" ? "light" : "dark");
+  });
+
+  sw.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    drag = { id: e.pointerId, x0: e.clientX, base: theme() === "dark" ? TRAVEL : 0, at: theme() === "dark" ? TRAVEL : 0, moved: false };
+    sw.setPointerCapture(e.pointerId);
+  });
+  sw.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x0;
+    if (!drag.moved && Math.abs(dx) < 3) return;
+    if (!drag.moved) {                                   // superposition: H on the thumb, the page half light, half dark
+      drag.moved = true;
+      sw.classList.add("dragging");
+      ket.textContent = "H";
+      veil = document.createElement("div");
+      veil.className = "superpose " + (theme() === "dark" ? "left" : "right");
+      veil.setAttribute("aria-hidden", "true");
+      document.body.appendChild(veil);
+      requestAnimationFrame(() => veil?.classList.add("on"));
+    }
+    drag.at = Math.max(0, Math.min(TRAVEL, drag.base + dx));
+    thumb.style.transform = `translate3d(${drag.at}px,0,0)`;
+  });
+  const end = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { moved, at } = drag;
+    drag = null;
+    fromPointer = true;                                  // the click that follows this pointerup is ours
+    setTimeout(() => { fromPointer = false; }, 0);
+    sw.classList.remove("dragging");
+    thumb.style.transform = "";
+    if (veil) { const v = veil; veil = null; v.classList.remove("on"); setTimeout(() => v.remove(), 160); }
+    const to = moved ? (at > TRAVEL / 2 ? "dark" : "light") : (theme() === "dark" ? "light" : "dark");   // collapse
+    switchTheme(to);
+  };
+  sw.addEventListener("pointerup", end);
+  sw.addEventListener("pointercancel", end);
   // follow the system setting until the user picks a theme
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => { if (!storedTheme()) applyTheme(e.matches ? "dark" : "light", false); });
 }
