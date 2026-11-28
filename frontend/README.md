@@ -29,8 +29,11 @@ python -m pytest backend/tests frontend/tests -v
 **The problem (left)**
 1. **Courses to place:** one card per course (name, short name, doctor, student group, room).
    Tick *Prefers slot A* for a soft preference (stage 2). 2–6 courses.
-   - **Suggestions while typing:** course names, doctors, groups and rooms already in the project,
-     plus anything you have typed before (remembered in your browser only; *Forget what I typed* clears it).
+   - **Live suggestions while typing:** a dropdown that updates on every keystroke. It matches anywhere
+     in a name or by initials (`os` → Operating Systems), highlights the match, and works with ↑ ↓ Enter Esc.
+     It offers what's already in the project, what you typed in the other cards, and anything typed
+     before (remembered in your browser only, marked *yours*; *Forget what I typed* clears it).
+     For a doctor, group or room it warns when picking it would make two courses clash.
    - **Autofill:** choose or type a known course name and its doctor, group and room are filled in, with an *Undo* link.
 2. **The two slots to choose from:** what bit 0 (slot A) and bit 1 (slot B) mean.
 3. **Clash rules:** found automatically: two courses clash if they share a lecturer, group or
@@ -60,7 +63,7 @@ own problem and never contact IBM.
 | `solver_api.py` | The only link to `backend/`: `solve()`, `build()`, `make_oracle()`, `suggest()` |
 | `timetable.py` | Rule detection, placing courses in the week, clash finding |
 | `sample_week.py` | Default data. The four courses come from `backend/rules.py`; the week, slot times and the grey "other classes" are **sample data** |
-| `templates/index.html`, `static/style.css`, `static/app.js` | The page (dark "quantum console" look) |
+| `templates/index.html`, `static/style.css`, `static/app.js` | The page (dark "quantum console" look: single colours with glow, no colour gradients) |
 | `templates/_logo.svg` | The logo: three electron orbits around a timetable grid. Inlined in the page header and served as `/logo.svg` (also the browser-tab icon) |
 | `tests/` | `test_frontend.py` (logic), `test_app.py` (API) |
 
