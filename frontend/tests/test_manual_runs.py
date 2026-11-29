@@ -122,3 +122,10 @@ def test_running_overlay_is_in_the_page_once_with_seven_letters(client):
     js = open(os.path.join(JS, "02-solve.js"), encoding="utf-8").read() + open(os.path.join(JS, "05-circuit.js"), encoding="utf-8").read()
     assert "loaderShow();" in js and "endRun(tok)" in js and js.count("finally { endRun(tok); }") == 1
     assert 'id="loaderStop"' in html and ">Stop</button>" in html
+    # Stop: a solid red rectangle, white 15px semibold text, darker on hover, pressed at 97%, white focus ring
+    stop = css[css.index("#lga-loader-overlay .loader-stop {"):]
+    for rule in ("border-radius: 10px", "background: #e5484d", "color: #fff", "font: 600 15px", "padding: 10px 28px",
+                 "border: 0", "box-shadow: none"):
+        assert rule in stop.split("}")[0], rule
+    assert ".loader-stop:hover { background: #d23c41; }" in css and ".loader-stop:active { transform: scale(0.97); }" in css
+    assert ".loader-stop:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }" in css
