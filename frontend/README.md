@@ -55,21 +55,14 @@ leaves room at the bottom so nothing is covered.
   *Forget what I typed*, are in the Analysis section). The chips' tooltip explains dragging.
 - A row with *Our example* / *Custom timetable* and *Reset*, **Setup**, and the two run buttons:
   **Run on simulator** (primary; enabled whenever the setup can run) and **Run on IBM quantum
-  computer** (disabled with the reason in its tooltip when IBM is not set up or the circuit needs
-  more than 7 qubits; asks first, then shows queued / running / done). **Runs are manual**: adding,
+  computer** (enabled for any setup the app allows, up to 6 courses; when the server has no IBM
+  credentials it is disabled with the short hint *IBM credentials not set*; asks first, then shows
+  queued / running / done). **Runs are manual**: adding,
   editing, removing, dragging or reordering a course, and changing rules, slots, preferences or
   settings never starts one. The last result stays on screen, faded, with an *Edited, press Run* tag
   on the answer and above the timetable until the next run finishes (undoing the edits clears it).
   While a run is out, the button pressed shows a small spinner and both buttons wait. The page runs
   the simulator once by itself, on the first load, when the example is not already embedded.
-- Under the run buttons, a one-line **real-chip estimate** for the current setup, updated as you
-  edit (a calculation, never a run): a status chip (*Good* above 60 %, *Getting noisy* 30 to 60 %,
-  *Mostly noise* below 30 %), the estimate and the CNOT count, labelled *rough estimate, assumes
-  0.5% error per two-qubit gate*, and a *Why?* popover about noise on today's chips. The estimate is
-  Grover's noise-free success probability × (1 − 0.005)^CNOTs, with the CNOTs counted after
-  compiling to {cx, rz, sx, x}, as in the resource ledger and the Circuit section
-  (`service.reliability_estimate`, served with `/api/circuit/stats`). At 6 or 7 qubits a second chip
-  warns that the run is allowed but noisier.
 - Above the grid: *New shots* (run the simulator again with new random shots) and *Replay* (play
   Grover's rounds on the timetable again).
 - **Plan switcher** (‹ › and a dropdown, valid plans first: "0110 · valid", "0000 · 3 clashes"),
@@ -105,7 +98,7 @@ leaves room at the bottom so nothing is covered.
 **Circuit**
 - One line on what the circuit is, then five numbers for this problem: qubits, gates as drawn,
   gates and depth after compiling to {cx, rz, sx, x} (the same settings as `backend/ledger.py`, so
-  the example matches `results/ledger.md`), CNOTs, and whether it fits the real-chip limit.
+  the example matches `results/ledger.md`), CNOTs, and a *Real chip* tile (the IBM button can send any setup).
 - The parts in order as a bar: Start, Oracle × rounds, Diffuser × rounds, Measure, each with its
   gate count and what it does, sized by its share of the gates.
 - The drawing, redrawn after every change: **One round** (default; readable at full width) or
@@ -143,12 +136,11 @@ where that is missing; instant with reduced motion).
 
 *Run on IBM quantum computer* sits in the Timetable section and in the Circuit header. It needs
 `IBM_QUANTUM_TOKEN` and `IBM_QUANTUM_CRN` in the server's environment and `qiskit-ibm-runtime`
-installed; without them the button is disabled and says why. The credentials are read only by
+installed. Without the credentials the button is disabled with the hint *IBM credentials not set*;
+without the package its tooltip says so. The credentials are read only by
 `backend/hardware.py`'s `read_credentials()` and are never sent to the browser, printed or saved.
-To save the free 10-minute budget a run is limited to **7 qubits** (courses + active rules; the
-button explains when a problem is bigger, and from 6 qubits a chip warns that the answer gets
-noisy) and **1000 shots**, and only **one job runs at a time**: a
-second request while one is connecting, queued or running is refused with a clear message (this
+To save the free 10-minute budget a run is limited to **1000 shots** (any setup the app allows
+can be sent), and only **one job runs at a time**: a second request while one is connecting, queued or running is refused with a clear message (this
 matters if you share the app on a network with `HOST=0.0.0.0`). Finished jobs beyond the last 20
 are forgotten. A one-line confirmation comes first. If the setup was edited since the
 last run, the simulator runs first, so the chip's counts are compared with the simulator's for the
@@ -176,7 +168,7 @@ switch) turns it off or on; the choice is remembered in your browser.
 - Edits show at once in the setup (chips, rules and the oracle panel are computed in the browser);
   the result only changes on a run.
 - Results are cached by a hash of the problem, in the browser and on the server, so running a
-  problem seen before is instant; the real-chip estimate is cached the same way.
+  problem seen before is instant.
 - The example is solved when the server starts and embedded in the page.
 - Circuit drawings (Qiskit + matplotlib, about a second) run in a separate worker process, are
   cached per circuit, and the previous drawing stays (dimmed) until the new one is ready.
@@ -200,7 +192,7 @@ switch) turns it off or on; the choice is remembered in your browser.
 | `static/js/01-core.js` … `07-events.js` | The page logic, split by job and loaded in order as deferred classic scripts that share one scope: 01 state and live suggestions, 02 helpers and solving, 03 course chips and drawer, 04 result, timetable and charts, 05 Circuit section, viewer and real-hardware runs, 06 theme, sidebar and one-page navigation (scroll-spy, hash, phone pill), 07 event wiring and start-up |
 | `static/field.js` | The animated background (electricity flowing through a faint circuit board), loaded after the page logic |
 | `templates/_logo.svg` | The animated logo: three electron orbits around a timetable grid. Inlined in the page header (follows the theme) and served as `/logo.svg` (also the browser-tab icon) |
-| `tests/` | `test_frontend.py` (logic), `test_app.py` (API), `test_frontend_v2.py` (new features), `test_hardware_jobs.py` (real-hardware path with fake IBM objects), `test_tile_colours.py` (tile contrast), `test_manual_runs.py` (manual runs and the real-chip estimate; its browser check, `browser/no_autorun.js`, needs Node.js with Playwright and is skipped otherwise) |
+| `tests/` | `test_frontend.py` (logic), `test_app.py` (API), `test_frontend_v2.py` (new features), `test_hardware_jobs.py` (real-hardware path with fake IBM objects), `test_tile_colours.py` (tile contrast), `test_manual_runs.py` (manual runs; its browser check, `browser/no_autorun.js`, needs Node.js with Playwright and is skipped otherwise) |
 
 ## API
 
@@ -212,7 +204,7 @@ switch) turns it off or on; the choice is remembered in your browser.
 | `POST /api/curve` | Probability of a valid plan after each round (the page loads it lazily) |
 | `POST /api/circuit` | PNG of the full Grover circuit (waits for the drawing) |
 | `GET /api/circuit/<key>` | The same PNG by key; HTTP 202 while it is being drawn |
-| `POST /api/circuit/stats` | Circuit size: qubits, gates per stage, and gates / depth / CNOTs after compiling, and the real-chip estimate (`estimate`: value, level, label) |
+| `POST /api/circuit/stats` | Circuit size: qubits, gates per stage, and gates / depth / CNOTs after compiling |
 | `GET /api/results` | Saved `results/` files |
 | `GET /api/hardware` | Whether real hardware is set up (never shows credentials) |
 | `POST /api/hardware/run` | Submit the problem to a real IBM chip; returns at once |

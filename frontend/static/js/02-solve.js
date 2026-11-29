@@ -40,7 +40,7 @@ async function post(url, body) {
 
 // ---------------------------------------------------------------- solving
 // Runs are manual: an edit never starts one. It changes the setup (S) at once (chips, rules, the
-// IBM limits and the reliability estimate follow), while the last result stays on screen, marked
+// IBM button follow), while the last result stays on screen, marked
 // "Edited, press Run", until the next run. "Run on simulator" asks the server for Grover's result.
 const runKey = () => JSON.stringify(payload());
 const outdated = () => !!R && R._k !== runKey();            // the result shown was run for another setup
@@ -51,7 +51,6 @@ function edited(note) {
   renderRules();                                             // the current setup's rules (and the oracle)
   markOutdated();
   renderRunButtons();
-  scheduleEstimate();
 }
 
 // "Run on simulator": the cache answers at once for a problem seen before

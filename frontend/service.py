@@ -322,30 +322,12 @@ def circuit_rounds(p):
 
 BASIS_GATES = ["cx", "rz", "sx", "x"]           # same compile settings as backend/ledger.py
 
-# A rough guess at how well a real chip would do: every two-qubit gate (CNOT after compiling) is
-# assumed to fail 0.5 % of the time, and one failure is assumed to spoil the shot.
-GATE_ERROR = 0.005
-
-
-def reliability_estimate(ideal, cnots, gate_error=GATE_ERROR):
-    """estimated_success = ideal Grover success * (1 - gate_error) ** cnots, with a level:
-    good above 60 %, noisy from 30 % to 60 %, noise below 30 %."""
-    value = max(0.0, float(ideal)) * (1.0 - gate_error) ** max(0, int(cnots))
-    if value > 0.6:
-        level, label = "good", "Good"
-    elif value >= 0.3:
-        level, label = "noisy", "Getting noisy"
-    else:
-        level, label = "noise", "Mostly noise"
-    return {"value": round(value, 4), "level": level, "label": label, "ideal": round(float(ideal), 4),
-            "cnots": int(cnots), "gate_error": gate_error}
-
 
 def circuit_stats(p):
     """Size of this problem's circuit: per stage as drawn, and after compiling to {cx, rz, sx, x}."""
     from qiskit import QuantumCircuit, transpile
 
-    from backend.grover import diffuser, success_probability
+    from backend.grover import diffuser
 
     n = len(p["courses"])
     pairs = _on_pairs(active_rules(p))
@@ -373,8 +355,6 @@ def circuit_stats(p):
             tqc = transpile(full, basis_gates=BASIS_GATES, optimization_level=1, seed_transpiler=7)
         compiled = tqc.count_ops()
         o = ops(oracle)
-        valid, _ = classical_valid_plans(pairs, prefer_0=p["prefs"], n_decision=n, prefer_1=p["prefs_b"])
-        ideal = success_probability(rounds, len(valid), 2 ** n) if valid else 0.0
         return {
             "qubits": nq, "courses": n, "checkers": len(pairs), "rounds": rounds,
             "stages": [
@@ -390,10 +370,6 @@ def circuit_stats(p):
             "drawn_gates": ops(full)["gates"],
             "compiled": {"depth": tqc.depth(), "cx": compiled.get("cx", 0),
                          "gates": sum(v for g, v in compiled.items() if g not in ("measure", "barrier"))},
-            "hardware_ok": nq <= hj.MAX_QUBITS,
-            "hardware_limit": hj.MAX_QUBITS,
-            "valid_plans": len(valid),
-            "estimate": reliability_estimate(ideal, compiled.get("cx", 0)),   # noise-free success x CNOT errors
         }
 
     return STATS_CACHE.get_or_compute(key, compute)

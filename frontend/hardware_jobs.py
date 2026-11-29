@@ -10,7 +10,7 @@ The web request never waits for IBM: submit() starts a background thread that
 connects, transpiles and submits the job (SamplerV2 in job mode), and the page
 polls status() until the job is done.
 
-Limits (to save the free 10-minute budget): at most 7 qubits (the page warns from 6 on that the answer gets noisy) and 1000 shots.
+Limit (to save the free 10-minute budget): at most 1000 shots. Any problem the app allows can be sent.
 """
 import importlib.util
 import threading
@@ -20,7 +20,6 @@ import uuid
 from backend import hardware as hw
 from backend.grover import success_rate
 
-MAX_QUBITS = 7               # 6-7 qubits are allowed, but the page warns that the answer gets noisy
 MAX_SHOTS = 1000
 STATUS_CACHE_S = 2.0          # ask IBM for a job's status at most every 2 s
 MAX_KEPT = 20                 # finished jobs kept for the page; older ones are forgotten
@@ -60,7 +59,7 @@ def availability():
     if ok and not runtime_installed():
         ok = False
         message = "The package qiskit-ibm-runtime is not installed on the server (pip install qiskit-ibm-runtime)."
-    return {"available": ok, "message": message, "max_qubits": MAX_QUBITS, "max_shots": MAX_SHOTS}
+    return {"available": ok, "message": message, "max_shots": MAX_SHOTS}
 
 
 def _scrub(text):
@@ -83,9 +82,6 @@ def _public(job):
 
 def submit(qc, *, qubits, shots, valid):
     """Start a hardware job for an already-built measured circuit. Returns the job record."""
-    if qubits > MAX_QUBITS:
-        raise ValueError(f"{qubits} qubits: real hardware runs are limited to {MAX_QUBITS} qubits "
-                         "to save the free 10-minute budget. Remove a course or a rule.")
     if not 1 <= shots <= MAX_SHOTS:
         raise ValueError(f"real hardware runs are limited to {MAX_SHOTS} shots")
     avail = availability()

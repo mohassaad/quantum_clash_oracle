@@ -101,8 +101,6 @@ def test_job_goes_queued_running_done(client, fake_ibm, three_courses):
 
 
 def test_limits_are_enforced(client, fake_ibm, three_courses, example_7q):
-    r = client.post("/api/hardware/run", json={**example_7q, "prefs": [], "extra": [[1, 3]]})   # 8 qubits
-    assert r.status_code == 400 and "limited to 7 qubits" in r.get_json()["error"]
     r = client.post("/api/hardware/run", json={**three_courses, "hw_shots": 5000})
     assert r.status_code == 400 and "1000 shots" in r.get_json()["error"]
 
@@ -113,9 +111,15 @@ def example_7q(client):
     return {"courses": d["courses"], "options": d["options"], "prefs": [0, 3]}
 
 
-def test_seven_qubits_are_allowed(client, fake_ibm, example_7q):
-    r = client.post("/api/hardware/run", json=example_7q).get_json()                      # 4 courses + 3 rules
-    assert r["status"] == "connecting" and r["qubits"] == 7
+def test_any_allowed_setup_can_be_sent(client, fake_ibm, example_7q):
+    r = client.post("/api/hardware/run", json={**example_7q, "prefs": [], "extra": [[1, 3]]}).get_json()
+    assert r["status"] == "connecting" and r["qubits"] == 8           # no qubit limit on real-hardware runs
+    hj.JOBS.clear()                                                    # one job at a time: let the next one start
+    d = client.get("/api/defaults").get_json()
+    six = [{"name": f"Course {k}", "short": f"C{k}", "lecturer": "", "group": "", "room": ""} for k in range(6)]
+    r = client.post("/api/hardware/run", json={"courses": six, "options": d["options"], "prefs": [],
+                                                "extra": [[0, 1], [2, 3], [4, 5], [1, 2]]}).get_json()
+    assert r["status"] == "connecting" and r["qubits"] == 10          # 6 courses, the most the app allows
 
 
 def test_error_messages_never_contain_credentials(fake_ibm, monkeypatch):

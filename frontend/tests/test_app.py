@@ -117,7 +117,7 @@ def test_circuit_stats_match_the_saved_ledger(client, example):
     # same compile settings as backend/ledger.py: results/ledger.md says 7q_stage2 = depth 286, 138 CNOTs, 375 gates
     assert st["compiled"] == {"depth": 286, "cx": 138, "gates": 375}
     assert [g["name"] for g in st["stages"]] == ["Start", "Oracle", "Diffuser", "Measure"]
-    assert st["stages"][1]["repeat"] == 3 and st["hardware_ok"] is True     # 7 qubits: within the IBM limit (7)
+    assert st["stages"][1]["repeat"] == 3
 
 
 def test_circuit_stats_without_rules_is_a_clear_400(client, example):
