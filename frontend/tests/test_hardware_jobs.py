@@ -101,7 +101,8 @@ def test_job_goes_queued_running_done(client, fake_ibm, three_courses):
 
 
 def test_limits_are_enforced(client, fake_ibm, three_courses, example_7q):
-    assert client.post("/api/hardware/run", json=example_7q).status_code == 400          # 7 qubits
+    r = client.post("/api/hardware/run", json={**example_7q, "prefs": [], "extra": [[1, 3]]})   # 8 qubits
+    assert r.status_code == 400 and "limited to 7 qubits" in r.get_json()["error"]
     r = client.post("/api/hardware/run", json={**three_courses, "hw_shots": 5000})
     assert r.status_code == 400 and "1000 shots" in r.get_json()["error"]
 
@@ -110,6 +111,11 @@ def test_limits_are_enforced(client, fake_ibm, three_courses, example_7q):
 def example_7q(client):
     d = client.get("/api/defaults").get_json()
     return {"courses": d["courses"], "options": d["options"], "prefs": [0, 3]}
+
+
+def test_seven_qubits_are_allowed(client, fake_ibm, example_7q):
+    r = client.post("/api/hardware/run", json=example_7q).get_json()                      # 4 courses + 3 rules
+    assert r["status"] == "connecting" and r["qubits"] == 7
 
 
 def test_error_messages_never_contain_credentials(fake_ibm, monkeypatch):
