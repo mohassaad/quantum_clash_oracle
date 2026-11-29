@@ -27,6 +27,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
+<canvas id="bgField" aria-hidden="true"></canvas>
 
 <header class="head">
   <div class="wrap headbar">
@@ -297,5 +298,6 @@
 
 <script id="boot" type="application/json">{{ boot|tojson }}</script>
 <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+<script src="{{ url_for('static', filename='field.js') }}" defer></script>
 </body>
 </html>
