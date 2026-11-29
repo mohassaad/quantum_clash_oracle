@@ -174,11 +174,10 @@ function wire() {
   $("#ttGuide").addEventListener("click", (ev) => {
     const e = ev.target.closest("[data-edit]");
     if (e) { openDrawer(+e.dataset.edit, e); return; }
-    if (ev.target.closest("[data-goto-rules]")) {
-      $("#rulesBlock").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
-      $("#ruleA").focus({ preventScroll: true });
-    }
+    const g = ev.target.closest("[data-goto-rules]");
+    if (g) openSetup(g, "#ruleA");                      // the clash rules are in the Setup drawer
   });
+  $("#setupBtn").addEventListener("click", (ev) => openSetup(ev.currentTarget));
   for (const id of ["ibmCircuit", "ibmTimetable"]) {
     document.getElementById(id).addEventListener("click", (ev) => {
       const run = ev.target.closest("[data-ibm-run]");

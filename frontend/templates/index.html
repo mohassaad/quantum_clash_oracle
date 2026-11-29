@@ -62,6 +62,8 @@
         <button type="button" id="modeCustom" aria-pressed="false">Custom timetable</button>
       </div>
       <button class="link" id="reset" type="button" title="Start this timetable again from the beginning">Reset</button>
+      <button class="btn setupbtn" id="setupBtn" type="button" aria-haspopup="dialog" aria-controls="drawer" title="The two slots, the clash rules and the Grover settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></svg>Setup</button>
       <span class="actionbar-sep" aria-hidden="true"></span>
       <button class="btn" id="resample" type="button" title="Every edit re-runs Grover on the simulator by itself. New shots runs it again with new random shots (same problem).">New shots</button>
       <button class="btn" id="replay" type="button" title="Play Grover's rounds and the measurement again on the timetable (same result)">Replay</button>
@@ -76,44 +78,6 @@
       <div id="timetable" class="ttgrid"></div>
     </div>
 
-    <div class="setupgrid" role="group" aria-labelledby="setup-h">
-      <h2 class="sr" id="setup-h">Setup</h2>
-      <div class="block">
-        <h3><span class="n">01</span>The two slots to choose from</h3>
-        <div class="slotpick">
-          <label class="field"><span>Slot A (bit 0)</span><select id="opt0"></select></label>
-          <label class="field"><span>Slot B (bit 1)</span><select id="opt1"></select></label>
-        </div>
-        <label class="check" id="fixedRow"><input type="checkbox" id="showFixed"> Show the other classes in the week (grey, sample data)</label>
-      </div>
-      <div class="block" id="rulesBlock">
-        <h3><span class="n">02</span>Clash rules</h3>
-        <p class="hint">Found from the courses. Two courses in a rule must get different slots. Click a rule to switch it off or on.</p>
-        <div id="rules" class="rules"></div>
-        <div class="addrule">
-          <select id="ruleA" aria-label="First course"></select>
-          <span>≠</span>
-          <select id="ruleB" aria-label="Second course"></select>
-          <button class="btn" id="addRule" type="button">Add rule</button>
-        </div>
-      </div>
-      <div class="block">
-        <h3><span class="n">03</span>Grover settings</h3>
-        <div class="seg" role="group" aria-label="Rounds">
-          <button type="button" id="roundsAuto" aria-pressed="true">Best rounds</button>
-          <button type="button" id="roundsManual" aria-pressed="false">Choose rounds</button>
-        </div>
-        <div class="stepper" id="stepper" hidden>
-          <button type="button" id="rMinus" aria-label="Fewer rounds">−</button>
-          <output id="rVal">2</output>
-          <button type="button" id="rPlus" aria-label="More rounds">+</button>
-          <span class="hint">rounds</span>
-        </div>
-        <label class="field shots"><span>Shots</span>
-          <select id="shots"><option>256</option><option>512</option><option selected>1024</option><option>2048</option><option>4096</option></select>
-        </label>
-      </div>
-    </div>
   </div>
 </section>
 
@@ -248,6 +212,47 @@
     <button type="button" class="link" id="drawerClose">Close</button>
   </div>
   <div class="drawer-body" id="drawerBody"></div>
+  <!-- Setup (the two slots, clash rules, Grover settings): opened from the Setup button on the Timetable tab -->
+  <div class="drawer-body" id="drawerSetup" hidden>
+    <div class="setupgrid" role="group" aria-labelledby="setup-h">
+      <h2 class="sr" id="setup-h">Setup</h2>
+      <div class="block">
+        <h3><span class="n">01</span>The two slots to choose from</h3>
+        <div class="slotpick">
+          <label class="field"><span>Slot A (bit 0)</span><select id="opt0"></select></label>
+          <label class="field"><span>Slot B (bit 1)</span><select id="opt1"></select></label>
+        </div>
+        <label class="check" id="fixedRow"><input type="checkbox" id="showFixed"> Show the other classes in the week (grey, sample data)</label>
+      </div>
+      <div class="block" id="rulesBlock">
+        <h3><span class="n">02</span>Clash rules</h3>
+        <p class="hint">Found from the courses. Two courses in a rule must get different slots. Click a rule to switch it off or on.</p>
+        <div id="rules" class="rules"></div>
+        <div class="addrule">
+          <select id="ruleA" aria-label="First course"></select>
+          <span>≠</span>
+          <select id="ruleB" aria-label="Second course"></select>
+          <button class="btn" id="addRule" type="button">Add rule</button>
+        </div>
+      </div>
+      <div class="block">
+        <h3><span class="n">03</span>Grover settings</h3>
+        <div class="seg" role="group" aria-label="Rounds">
+          <button type="button" id="roundsAuto" aria-pressed="true">Best rounds</button>
+          <button type="button" id="roundsManual" aria-pressed="false">Choose rounds</button>
+        </div>
+        <div class="stepper" id="stepper" hidden>
+          <button type="button" id="rMinus" aria-label="Fewer rounds">−</button>
+          <output id="rVal">2</output>
+          <button type="button" id="rPlus" aria-label="More rounds">+</button>
+          <span class="hint">rounds</span>
+        </div>
+        <label class="field shots"><span>Shots</span>
+          <select id="shots"><option>256</option><option>512</option><option selected>1024</option><option>2048</option><option>4096</option></select>
+        </label>
+      </div>
+    </div>
+  </div>
 </aside>
 
 <!-- ===================== Liquid-glass tab bar (the only glass on the page) ===================== -->
