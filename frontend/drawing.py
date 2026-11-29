@@ -38,8 +38,12 @@ def draw_png(spec):
     from frontend import solver_api as api
 
     with api.QISKIT_LOCK:            # uncontended in the worker; matters when drawing in-process
-        qc = api.build(spec["n"], [tuple(p) for p in spec["pairs"]], spec["prefs"], spec["rounds"],
-                       measure=True, barriers=True, prefs_b=spec["prefs_b"])
+        if spec.get("multi"):         # courses with their own sections (backend/multislot.py)
+            qc = api.build_multi(spec["sections"], [tuple(p) for p in spec["pairs"]],
+                                 {q: k for q, k in spec["prefs_at"]}, spec["rounds"], measure=True, barriers=True)
+        else:
+            qc = api.build(spec["n"], [tuple(p) for p in spec["pairs"]], spec["prefs"], spec["rounds"],
+                           measure=True, barriers=True, prefs_b=spec["prefs_b"])
         style = spec.get("style", "iqp-dark")       # the original coloured gates: red H, blue CNOT/X, pink MCZ
         fig = qc.draw("mpl", fold=-1, style=style)
         buf = io.BytesIO()
