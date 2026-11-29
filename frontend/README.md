@@ -37,30 +37,32 @@ On a phone the logo and title stay in the header and the tabs sit in a floating 
 bottom: click one, use the arrow keys, or drag the lens. Every tab leaves room at the bottom so
 nothing is covered.
 
-**Timetable**: the problem and its answer in one place
+**Timetable**: the problem and its answer on one screen (no scrolling at 1366x768 and up)
 - **Course chips**: one per course (short name, colour edge, drag handle). Drag a chip by its
   handle to reorder, or onto a timetable cell: you are asked whether that cell becomes Slot A or
   Slot B (the two slots are shared by every course). No drag? Click a chip's name, then a cell.
 - The pencil on a chip, or **+ Add course**, opens a drawer with the details: name, short name,
   doctor, student group, room, preference (*None*, *Slot A*, *Slot B*) and *Remove*. It closes with
-  Esc or a click outside. Live suggestions and autofill work there. Under the chips: how many
-  suggestions are known, and *Forget what I typed*.
-- A row with *Our example* / *Custom timetable* and *Reset*, a note that the simulator re-runs after
-  every edit (there is no separate Run button), *New shots* (the same problem with new random
-  shots), *Replay* (play Grover's rounds on the timetable again) and *Run on a real IBM quantum computer* (disabled with the reason in its tooltip when IBM is not set
-  up or the circuit needs more than 5 qubits; asks first, then shows queued / running / done).
-- **Plan switcher** (‹ › and a dropdown, valid plans first) with the clashes of the plan shown,
-  and a *View* filter (everyone, one group, lecturer or room).
+  Esc or a click outside. Live suggestions and autofill work there (how many are known, and
+  *Forget what I typed*, are in the Analysis tab). The chips' tooltip explains dragging.
+- A row with *Our example* / *Custom timetable* and *Reset*, **Setup**, *New shots* (the same
+  problem with new random shots; the simulator also re-runs by itself after every edit, as its
+  tooltip says), *Replay* (play Grover's rounds on the timetable again) and *Run on a real IBM
+  quantum computer* (disabled with the reason in its tooltip when IBM is not set up or the circuit
+  needs more than 5 qubits; asks first, then shows queued / running / done).
+- **Plan switcher** (‹ › and a dropdown, valid plans first: "0110 · valid", "0000 · 3 clashes"),
+  the position as "1/16" with a small ✓ or ✕ (the clashes in its tooltip), *How to read* (a tooltip
+  explaining the threads and bars) and a *View* filter (everyone, one group, lecturer or room).
 - A **guide** above the grid when there is nothing to search (no rule and no preference, as when a
-  custom timetable starts) or no valid plan, with buttons to edit a course or jump to the clash rules.
+  custom timetable starts) or no valid plan, with buttons to edit a course or open the clash rules.
 - **The grid**: the two candidate slots are lit as stages (**Slot A |0⟩**, **Slot B |1⟩**, with their
-  day and row highlighted). Each course is a tile: its qubit value, room and doctor, and a bar with the
-  share of Grover's shots that put it in that slot. **Clash rules are drawn as threads** between the
+  day and row highlighted). Each course is a compact tile: its name and qubit value, its room (the
+  doctor and more on hover), and a bar with the share of Grover's shots that put it in that slot. **Clash rules are drawn as threads** between the
   tiles: dashed when the two courses are kept apart, red loops when they clash (try plan 0000).
   Hover or focus a course and its threads light up with their reasons while the rest fades.
 - **Grover, played on the timetable** (on first load, when the answer changes, after *New shots*, and
   with **Replay**; about 2.5 s; any edit stops it; nothing moves with reduced motion):
-  1. *Superposition*: every course also appears, dashed, in its other slot, which grows to hold it.
+  1. *Superposition*: every course also appears, as a slim dashed copy, in its other slot.
   2. *Rounds*: the stages pulse once per Grover round and a caption counts them ("Round 2 of 3 ·
      90.8% on valid plans", the real chance after each round); the courses in the answer's slots
      brighten and the dashed copies fade.
@@ -68,8 +70,9 @@ nothing is covered.
 - **Threads react**: switching a rule on draws its thread from one course to the other; switching it
   off makes the thread snap and fall away. Choosing another plan slides every course to its new cell.
   Tags on the threads sit on their own line, in the colour of the course at the other end.
-- **Setup** under the grid: the two slots (and the grey sample classes), the clash rules (click to
-  switch off or on, or add your own) and the Grover settings (best or chosen rounds, shots).
+- **Setup** opens in the side drawer (the same one as a course's details) from the *Setup* button:
+  the two slots (and the grey sample classes), the clash rules (click to switch off or on, or add
+  your own) and the Grover settings (best or chosen rounds, shots). Esc or a click outside closes it.
 
 **Circuit**
 - One line on what the circuit is, then five numbers for this problem: qubits, gates as drawn,
@@ -85,7 +88,7 @@ nothing is covered.
 
 **Analysis**
 - **Result**: status, what changed, the four numbers (success rate, valid plans, oracle calls,
-  qubits) and notes.
+  qubits), notes, and the suggestions you typed before (*Forget what I typed*).
 - What Grover measured, how Grover found it (probability after each round), and the real quantum
   computer: your live job, if any, with the chip's counts next to the simulator's, and the saved
   results in `results/`.
