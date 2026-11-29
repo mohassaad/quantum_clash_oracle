@@ -94,6 +94,14 @@ then the job runs in the background and the page polls it: connecting → queued
 When it is done, the chip's counts appear next to the simulator's (success rate, chip name, time),
 with a note and a badge on the Analysis tab.
 
+### Background
+
+Behind every tab a faint lattice of dots (qubits) is lit by two slow waves, one spreading in circles
+and one crossing it; dots brighten where the crests meet (interference). It is one canvas
+(`static/field.js`) under 8 % opacity, ~30 fps, devicePixelRatio capped at 2, never clickable, and it
+pauses when the browser tab is hidden or the circuit viewer is open. With reduced motion it is a
+single still frame.
+
 ### Speed
 
 - Edits show at once: rules, valid plans and the classical timetable are computed in the browser;
