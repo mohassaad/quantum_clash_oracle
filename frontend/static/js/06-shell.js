@@ -188,10 +188,19 @@ function buildLensMap(w, h) {
   fe.setAttribute("width", w); fe.setAttribute("height", h);
 }
 
+// ---------------------------------------------------------------- navigation for the one-page layout
+// The three sections are stacked on one page. The sidebar (and the phone pill) shows the section in
+// view (scroll-spy with an IntersectionObserver), the URL hash follows (#timetable, #circuit,
+// #analysis; replaceState, so no history entry per scroll), and a click scrolls to the section.
+const SECTIONS = ["timetable", "circuit", "analysis"];
+
 function initTabs(onChange) {
-  const bar = $("#tabbar"), pos = $("#lensPos"), list = bar.querySelector("[role=tablist]");
-  TAB.tabs = [...bar.querySelectorAll("[role=tab]")];
+  const bar = $("#tabbar"), pos = $("#lensPos"), list = $("#secNav");
+  TAB.tabs = [...bar.querySelectorAll(".tb-tab")];
+  TAB.panels = TAB.tabs.map((t) => document.getElementById(t.getAttribute("aria-controls")));
   TAB.onChange = onChange;
+  TAB.idx = -1;
+  const fromHash = SECTIONS.indexOf(location.hash.slice(1));     // read before the first mark() rewrites it
   // the lens and its refraction map only exist in the phone pill; measure when that layout is active
   let mapBuilt = false;
   const measure = () => {
@@ -206,7 +215,7 @@ function initTabs(onChange) {
   };
   measure();
 
-  let raf = 0, drag = null;
+  let raf = 0, drag = null, lockTo = null, lockTimer = 0;
   const setX = (x) => { TAB.x = x; pos.style.transform = `translate3d(${x}px,0,0)`; };
   const markUnder = (i) => TAB.tabs.forEach((t, k) => t.classList.toggle("under", k === i));
   const moveTo = (i, animate) => {
@@ -216,36 +225,56 @@ function initTabs(onChange) {
   };
   pos.addEventListener("transitionend", (e) => { if (e.propertyName === "transform") pos.classList.remove("spring"); });
 
-  TAB.select = (i, { focus = false, animate = true } = {}) => {
-    i = Math.max(0, Math.min(TAB.tabs.length - 1, i));
-    const changed = i !== TAB.idx;
+  // the section now in view: sidebar item, phone lens, URL hash
+  const mark = (i, { animate = true } = {}) => {
+    if (i === TAB.idx) return;
     TAB.idx = i;
-    TAB.tabs.forEach((t, k) => {
-      t.setAttribute("aria-selected", k === i);
-      t.tabIndex = k === i ? 0 : -1;
-      document.getElementById(t.getAttribute("aria-controls")).hidden = k !== i;
-    });
+    TAB.tabs.forEach((t, k) => { if (k === i) t.setAttribute("aria-current", "true"); else t.removeAttribute("aria-current"); });
+    if (!list.contains(document.activeElement)) TAB.tabs.forEach((t, k) => { t.tabIndex = k === i ? 0 : -1; });
     markUnder(-1);
     moveTo(i, animate);
-    if (focus) TAB.tabs[i].focus();
-    if (changed) {
-      const top = $("main").getBoundingClientRect().top + scrollY;
-      if (scrollY > top) scrollTo({ top, behavior: "instant" });
-      TAB.onChange?.(i);
-    }
+    const hash = `#${SECTIONS[i]}`;
+    if (location.hash !== hash) history.replaceState(null, "", hash);
+    TAB.onChange?.(i);
   };
 
+  // go to a section: smooth scroll (instant with reduced motion); the target stays selected meanwhile
+  TAB.select = (i, { focus = false, instant = false } = {}) => {
+    i = Math.max(0, Math.min(TAB.tabs.length - 1, i));
+    const behavior = instant || reduceMotion.matches ? "auto" : "smooth";
+    lockTo = i;
+    clearTimeout(lockTimer);
+    lockTimer = setTimeout(() => { lockTo = null; spy(); }, 1500);
+    mark(i);
+    if (i === 0) scrollTo({ top: 0, behavior });           // the top of the page: header and timetable
+    else TAB.panels[i].scrollIntoView({ behavior, block: "start" });
+    if (focus) TAB.tabs[i].focus();
+  };
+  addEventListener("scrollend", () => { if (lockTo !== null) { lockTo = null; clearTimeout(lockTimer); spy(); } });
+
+  // scroll-spy: the section that crosses a line 45 % down the viewport is the current one
+  const crossing = TAB.panels.map(() => false);
+  const spy = () => { if (lockTo !== null) return; const i = crossing.indexOf(true); if (i >= 0) mark(i); };
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) crossing[TAB.panels.indexOf(e.target)] = e.isIntersecting;
+    spy();
+  }, { rootMargin: "-45% 0px -55% 0px", threshold: 0 });
+  TAB.panels.forEach((p) => io.observe(p));
+
   TAB.tabs.forEach((t, k) => t.addEventListener("click", () => TAB.select(k)));
+  // keyboard: arrow keys move between the items (roving focus); Enter or Space scrolls (a click)
   list.addEventListener("keydown", (e) => {
     const n = TAB.tabs.length;
-    const at = TAB.tabs.indexOf(document.activeElement), cur = at >= 0 ? at : TAB.idx;
+    const at = TAB.tabs.indexOf(document.activeElement), cur = at >= 0 ? at : Math.max(0, TAB.idx);
     const next = { ArrowRight: cur + 1, ArrowLeft: cur - 1, ArrowDown: cur + 1, ArrowUp: cur - 1, Home: 0, End: n - 1 }[e.key];
     if (next === undefined) return;
     e.preventDefault();
-    TAB.select((next + n) % n, { focus: true });
+    const k = (next + n) % n;
+    TAB.tabs.forEach((t, j) => { t.tabIndex = j === k ? 0 : -1; });
+    TAB.tabs[k].focus();
   });
 
-  // press and hold the lens, drag it, release: it springs to the nearest tab
+  // phone pill: press and hold the lens, drag it, release: it springs to the nearest item and scrolls there
   pos.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
     drag = { id: e.pointerId, startX: e.clientX, x0: TAB.x, moved: false };
@@ -274,16 +303,26 @@ function initTabs(onChange) {
     pos.classList.remove("held");
     const i = drag.moved ? Math.round(Math.max(0, Math.min((TAB.tabs.length - 1) * TAB.w, TAB.x)) / TAB.w) : TAB.idx;
     drag = null;
-    TAB.select(i);
+    if (i === TAB.idx) moveTo(i, true); else TAB.select(i);
   };
   pos.addEventListener("pointerup", release);
   pos.addEventListener("pointercancel", release);
-  TAB.select(0, { animate: false });
+  // a hash in the address (#circuit, #analysis) opens the page at that section
+  mark(fromHash > 0 ? fromHash : 0, { animate: false });
+  if (fromHash > 0) {
+    requestAnimationFrame(() => TAB.select(fromHash, { instant: true }));
+    // the browser's own jump to an element with the same id (#circuit) comes at load: go to the section again
+    addEventListener("load", () => requestAnimationFrame(() => TAB.select(fromHash, { instant: true })), { once: true });
+  }
+  // a hash typed or followed later goes to its section (not to an element that happens to share the name)
+  addEventListener("hashchange", () => {
+    const i = SECTIONS.indexOf(location.hash.slice(1));
+    if (i >= 0) TAB.select(i, { instant: true });
+  });
   // phone pill <-> desktop sidebar: re-measure the lens and move the theme switch
   const layout = () => {
     measure();
-    if (PHONE.matches) { TAB.x = -1; moveTo(TAB.idx, false); }
-    list.setAttribute("aria-orientation", PHONE.matches ? "horizontal" : "vertical");
+    if (PHONE.matches) { TAB.x = -1; moveTo(Math.max(0, TAB.idx), false); }
     const sw = $("#themeToggle"), brand = $(".brand");
     if (PHONE.matches) { $(".headbar").appendChild(sw); $(".headbar").prepend(brand); }
     else { $("#sideTheme").appendChild(sw); $("#sideTop").prepend(brand); }   // desktop: logo and title in the sidebar

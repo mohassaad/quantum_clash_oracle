@@ -315,7 +315,7 @@ table.data{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-num
   -webkit-tap-highlight-color:transparent}
 .tb-tab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .tb-tab svg .fill{fill:currentColor;stroke:none}
-.tb-tab[aria-selected=true],.tb-tab.under{color:var(--accent)}
+.tb-tab[aria-current=true],.tb-tab.under{color:var(--accent)}
 .tb-tab:focus-visible{outline:2px solid var(--ink);outline-offset:-4px}
 
 .tb-lens-pos{position:absolute;left:calc(var(--pad) + (var(--tab-w) - var(--lens-w)) / 2);top:calc((var(--bar-h) - var(--lens-h)) / 2);
@@ -535,10 +535,10 @@ html{scroll-padding-bottom:var(--reserve)}
     font:500 16px/1 var(--sans);letter-spacing:0;color:var(--ink2)}
   .tb-tab svg{width:24px;height:24px;flex:none}
   .tb-tab:hover{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
-  .tb-tab[aria-selected=true],.tb-tab.under{color:var(--ink)}
-  .tb-tab[aria-selected=true]{background:color-mix(in srgb,var(--accent) 22%,var(--bg));font-weight:600}
-  .tb-tab[aria-selected=true]:hover{background:color-mix(in srgb,var(--accent) 26%,var(--bg))}
-  .tb-tab[aria-selected=true] svg{color:var(--accent)}
+  .tb-tab[aria-current=true],.tb-tab.under{color:var(--ink)}
+  .tb-tab[aria-current=true]{background:color-mix(in srgb,var(--accent) 22%,var(--bg));font-weight:600}
+  .tb-tab[aria-current=true]:hover{background:color-mix(in srgb,var(--accent) 26%,var(--bg))}
+  .tb-tab[aria-current=true] svg{color:var(--accent)}
   .tb-tab:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
   .tb-badges{display:none}
   .tb-rowbadge{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;display:grid;place-items:center;
@@ -835,9 +835,9 @@ html[data-theme=dark]{--side-bg:color-mix(in srgb,var(--bg) 93%,#8fb2ff)}
   .tb-tab svg{opacity:.6}
   .tb-tab:hover{background:color-mix(in srgb,var(--ink) 4%,transparent);color:var(--ink)}
   .tb-tab:hover svg{opacity:.9}
-  .tb-tab[aria-selected=true],.tb-tab[aria-selected=true]:hover{background:none;font-weight:700;color:var(--ink)}
-  .tb-tab[aria-selected=true]:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
-  .tb-tab[aria-selected=true] svg{opacity:1;color:var(--accent);stroke-width:2.2;fill:color-mix(in srgb,var(--accent) 24%,transparent)}
+  .tb-tab[aria-current=true],.tb-tab[aria-current=true]:hover{background:none;font-weight:700;color:var(--ink)}
+  .tb-tab[aria-current=true]:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+  .tb-tab[aria-current=true] svg{opacity:1;color:var(--accent);stroke-width:2.2;fill:color-mix(in srgb,var(--accent) 24%,transparent)}
 }
 /* a bigger atom logo: 64 px in the sidebar (title beside it), 44 px in the rail; the reserved height matches */
 @media (min-width:900px){
@@ -846,4 +846,15 @@ html[data-theme=dark]{--side-bg:color-mix(in srgb,var(--bg) 93%,#8fb2ff)}
   .tb-top{min-height:82px}
   html[data-side=rail] .tb-top .brand .logo{width:44px;height:44px}
   html[data-side=rail] .tb-top{min-height:60px}
+}
+
+/* ======================================================================
+   One scrolling page: the Timetable section is one screen (with the header), Circuit and Analysis
+   follow, each at least a screen tall. Soft snap points: the top of the page, Circuit, Analysis
+   (proximity only, so a long section never traps the scroll).
+   ====================================================================== */
+@media (min-width:900px){
+  html{scroll-snap-type:y proximity}
+  header{scroll-snap-align:start}
+  #panel-circuit,#panel-analysis{scroll-snap-align:start;min-height:100dvh}
 }

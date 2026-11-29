@@ -52,7 +52,7 @@
 
 <main>
 <!-- ============================ TAB 1: TIMETABLE ============================ -->
-<section class="band panel" id="panel-timetable" role="tabpanel" aria-labelledby="tab-timetable" tabindex="-1">
+<section class="band panel" id="panel-timetable" role="region" aria-labelledby="tab-timetable" tabindex="-1">
   <div class="wrap ttview" id="ttView">
     <div class="chipbar">
       <div id="courses" class="chips" role="list" aria-label="Courses: drag onto the timetable, or edit"></div>
@@ -86,7 +86,7 @@
 </section>
 
 <!-- ============================ TAB 2: CIRCUIT ============================ -->
-<section class="band panel" id="panel-circuit" role="tabpanel" aria-labelledby="tab-circuit" tabindex="-1" hidden>
+<section class="band panel" id="panel-circuit" role="region" aria-labelledby="tab-circuit" tabindex="-1">
   <div class="wrap">
     <div class="panel-head ibm-head">
       <h2>The circuit</h2>
@@ -127,7 +127,7 @@
 </section>
 
 <!-- ============================ TAB 3: ANALYSIS ============================ -->
-<section class="band panel" id="panel-analysis" role="tabpanel" aria-labelledby="tab-analysis" tabindex="-1" hidden>
+<section class="band panel" id="panel-analysis" role="region" aria-labelledby="tab-analysis" tabindex="-1">
   <div class="wrap">
     <section class="result" id="result" aria-labelledby="result-h">
       <h2 id="result-h">Result</h2>
@@ -268,16 +268,16 @@
     </button>
   </div>
   <div class="tb-glass" aria-hidden="true"></div>
-  <div class="tb-tabs" role="tablist" aria-label="Sections" aria-orientation="horizontal">
-    <button type="button" role="tab" class="tb-tab" id="tab-timetable" aria-controls="panel-timetable" aria-selected="true" tabindex="0" data-tab="0" title="Timetable">
+  <div class="tb-tabs" id="secNav">
+    <button type="button" class="tb-tab" id="tab-timetable" aria-controls="panel-timetable" aria-current="true" tabindex="0" data-tab="0" title="Timetable">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="16" rx="2.5"/><path d="M3.5 9.5h17M9.2 9.5v11M14.8 9.5v11M8 2.8v3.4M16 2.8v3.4"/></svg>
       <span>Timetable</span>
     </button>
-    <button type="button" role="tab" class="tb-tab" id="tab-circuit" aria-controls="panel-circuit" aria-selected="false" tabindex="-1" data-tab="1" title="Circuit">
+    <button type="button" class="tb-tab" id="tab-circuit" aria-controls="panel-circuit" tabindex="-1" data-tab="1" title="Circuit">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 7h4M10.5 7h11M2.5 17h11M17.5 17h4M8.5 7v10"/><circle cx="8.5" cy="7" r="2"/><circle cx="8.5" cy="17" r="1.2" class="fill"/><rect x="13.5" y="14" width="4" height="6" rx="1"/></svg>
       <span>Circuit</span><span class="sr" data-new="1"></span><span class="tb-rowbadge" data-rowbadge="1" aria-hidden="true" hidden>1</span>
     </button>
-    <button type="button" role="tab" class="tb-tab" id="tab-analysis" aria-controls="panel-analysis" aria-selected="false" tabindex="-1" data-tab="2" title="Analysis">
+    <button type="button" class="tb-tab" id="tab-analysis" aria-controls="panel-analysis" tabindex="-1" data-tab="2" title="Analysis">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 20.5h17"/><rect x="5" y="12" width="3.2" height="6.5" rx=".8"/><rect x="10.4" y="6" width="3.2" height="12.5" rx=".8"/><rect x="15.8" y="9.5" width="3.2" height="9" rx=".8"/></svg>
       <span>Analysis</span><span class="sr" data-new="2"></span><span class="tb-rowbadge" data-rowbadge="2" aria-hidden="true" hidden>1</span>
     </button>
