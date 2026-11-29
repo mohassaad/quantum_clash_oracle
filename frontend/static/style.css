@@ -17,6 +17,10 @@
   --ease:cubic-bezier(.2,.7,.2,1);
   /* course colours: muted inks in the same hue order as the original palette */
   --k0:#2f7f99;--k1:#c0583a;--k2:#4b8a3c;--k3:#b58a1b;--k4:#7a52b3;--k5:#b8457f;
+  /* timetable tiles: solid saturated fills (cyan, orange, green, yellow, purple, pink, and red for a
+     clash), deep enough that white text, and the 85 % white room line, keep 4.5:1; yellow takes dark text */
+  --t0:#006282;--t1:#9e3a00;--t2:#0f6936;--t3:#f0b400;--t4:#6d2cdd;--t5:#ac1962;--t-bad:#b21919;
+  --x0:#fff;--x1:#fff;--x2:#fff;--x3:#1b1406;--x4:#fff;--x5:#fff;
   /* the five elements kept from the original design: light versions of the same colours */
   --title-hi:#0891b2;--title-glow:0 0 16px rgba(8,145,178,.28);
   --logo-glow:drop-shadow(0 0 6px rgba(8,145,178,.30));
@@ -35,6 +39,7 @@ html[data-theme=dark]{color-scheme:dark;
   --accent:#3cf5a6;--accent-soft:rgba(60,245,166,.12);
   --bad:#ff5c7a;--bad-soft:rgba(255,92,122,.10);--warn:#ffd166;--fixed:#5d6a8c;
   --k0:#3ee6ff;--k1:#ff8a5c;--k2:#3cf5a6;--k3:#ffd166;--k4:#b98bff;--k5:#ff5fd2;
+  --t0:#00698c;--t1:#ab3f00;--t2:#10723b;--t3:#ffc629;--t4:#763adf;--t5:#b91a6a;--t-bad:#c01b1b;
   /* the five elements: exact original values */
   --title-hi:#3ee6ff;--title-glow:0 0 18px rgba(62,230,255,.55);
   --logo-glow:drop-shadow(0 0 10px rgba(62,230,255,.35));
@@ -723,18 +728,38 @@ html[data-theme=dark] .week td.stage{box-shadow:inset 0 0 0 1.5px color-mix(in s
 .optmark em{font-style:normal;text-transform:none;color:var(--accent);margin-left:3px}
 .week td.stage.hot .optmark em{color:var(--bad)}
 
-.class.tile{position:relative;display:block;padding:6px 9px 7px 10px;margin:0 0 6px;white-space:normal;
-  border:1px solid color-mix(in srgb,var(--c) 35%,transparent);border-left:3px solid var(--c);border-radius:6px;
-  background:color-mix(in srgb,var(--c) 10%,var(--paper));transition:opacity .2s var(--ease),box-shadow .2s var(--ease)}
-html[data-theme=dark] .class.tile{background:color-mix(in srgb,var(--c) 12%,var(--paper));box-shadow:0 0 16px color-mix(in srgb,var(--c) 16%,transparent)}
-.class.tile b{display:block;padding-right:30px;font-size:13px;line-height:1.3}
-.class.tile i{display:block;font-style:normal;font-size:11.5px;color:var(--mute);margin:1px 0 0}
-.tket{position:absolute;top:5px;right:7px;font:500 11.5px var(--mono);color:var(--c)}
-.pbar{display:block;height:3px;margin-top:6px;border-radius:2px;background:color-mix(in srgb,var(--c) 20%,transparent);overflow:hidden}
-.pbar span{display:block;height:100%;width:calc(var(--p,0) * 100%);background:var(--c);border-radius:2px}
-.pnum{display:block;margin-top:2px;font:400 10.5px var(--mono);color:var(--mute)}
-.class.tile:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
-.class.tile.bad{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
+/* course tiles, in the style of iOS Shortcuts tiles: a solid fill in the course's colour with a very
+   soft lighter spot toward the top (the only gradient on the page), large round corners, no border, a
+   soft shadow; name in bold, the room at 85 %, a translucent "..." button, the qubit value and the share
+   bar in the tile's text colour (white on most, dark on yellow) */
+.class.tile{--fill:var(--tf);--on:var(--tx);position:relative;display:block;margin:0 0 6px;padding:5px 8px 6px 9px;white-space:normal;border:0;border-radius:14px;
+  color:var(--on);background:radial-gradient(120% 90% at 50% -25%,color-mix(in srgb,var(--fill),#fff 7%) 0%,var(--fill) 72%) var(--fill);
+  box-shadow:0 1px 2px rgb(30 20 0/.12),0 6px 14px -7px color-mix(in srgb,var(--fill) 70%,transparent);
+  transition:opacity .2s var(--ease),transform .18s var(--ease),box-shadow .18s var(--ease)}
+html[data-theme=dark] .class.tile{box-shadow:0 1px 2px rgb(0 0 0/.45),0 8px 18px -8px rgb(0 0 0/.7),0 0 18px -6px color-mix(in srgb,var(--fill) 60%,transparent)}
+.class.tile:hover{transform:translateY(-1.5px)}
+@media (prefers-reduced-motion:reduce){.class.tile:hover{transform:none}}
+.class.tile .thead{display:flex;align-items:center;gap:6px;height:16px}
+.class.tile .tico{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.92}
+.class.tile b{flex:1;min-width:0;display:block;padding:0;font-size:13px;font-weight:700;line-height:16px;color:var(--on);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.class.tile i{display:block;font-style:normal;font-size:11.5px;color:color-mix(in srgb,var(--on) 85%,transparent);margin:2px 0 0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tmore{flex:none;display:grid;place-items:center;width:20px;height:20px;margin:-2px -3px -2px 0;padding:0;border:0;border-radius:50%;
+  color:var(--on);background:color-mix(in srgb,var(--on) 22%,transparent);cursor:pointer;transition:background .15s var(--ease)}
+.tmore svg{width:11px;height:3px;fill:currentColor}
+.tmore:hover{background:color-mix(in srgb,var(--on) 34%,transparent)}
+.tmore:focus-visible{outline:2px solid var(--on);outline-offset:1px}
+.class.tile .trow{display:flex;align-items:center;gap:6px;margin-top:4px;height:11px}
+.tket{flex:none;font:500 11px/1 var(--mono);color:var(--on)}
+.pbar{display:block;flex:1;height:4px;border-radius:2px;background:color-mix(in srgb,var(--on) 25%,transparent);overflow:hidden}
+.pbar span{display:block;height:100%;width:calc(var(--p,0) * 100%);background:var(--on);border-radius:2px}
+.pnum{flex:none;min-width:28px;text-align:right;font:500 10.5px/1 var(--mono);color:var(--on)}
+.class.tile:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+/* (the course sets --tf/--tx inline; the tile paints with --fill/--on so a clash can override them)
+   a clash: the tile turns red, with a warning sign in place of its icon and "Clash" before the room */
+.class.tile.bad{--fill:var(--t-bad);--on:#fff;box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--t-bad),0 6px 14px -7px var(--t-bad)}
+.tclash{font-weight:700;color:var(--on);text-transform:uppercase;letter-spacing:.06em;font-size:10px}
 .ttkey{margin:10px 0 0;font-size:12.5px}
 
 svg.threads{position:absolute;left:0;top:0;z-index:2;pointer-events:none;overflow:visible;animation:threads-in .45s var(--ease)}
@@ -756,7 +781,10 @@ svg.threads{position:absolute;left:0;top:0;z-index:2;pointer-events:none;overflo
 /* the collapse: start between the two stages, split into both, the copy in the other stage fades */
 .tt-grid.collapsing svg.threads{display:none}
 /* Grover on the timetable (driven by 04-results.js: playRounds): ghosts are the copies in the other slot */
-.class.tile.ghost{pointer-events:none;overflow:hidden;background:transparent;border-style:dashed;box-shadow:none}
+.class.tile.ghost{pointer-events:none;overflow:hidden;color:var(--ink);background:color-mix(in srgb,var(--fill) 12%,transparent);
+  outline:1.5px dashed color-mix(in srgb,var(--fill) 80%,transparent);outline-offset:-1.5px;box-shadow:none}
+.class.tile.ghost b,.class.tile.ghost .tket{color:var(--ink)}
+html[data-theme=dark] .class.tile.ghost{background:color-mix(in srgb,var(--fill) 18%,transparent);outline-color:color-mix(in srgb,var(--fill),#fff 25%)}
 .week td.stage.pulse{animation:stage-pulse .42s var(--ease)}
 @keyframes stage-pulse{40%{box-shadow:inset 0 0 0 2px var(--accent),inset 0 0 34px color-mix(in srgb,var(--accent) 30%,transparent),0 0 22px color-mix(in srgb,var(--accent) 35%,transparent)}}
 .fxcap{position:absolute;top:30px;right:10px;z-index:4;padding:5px 12px;border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);border-radius:999px;
@@ -793,18 +821,14 @@ svg.threads-fx path.snap{stroke:var(--mute);stroke-dasharray:.04 .03;stroke-widt
 }
 .week td{height:auto;padding:4px 6px}
 .week td[data-cell]{height:30px}
-.class.tile{padding:4px 8px 5px 9px;margin:0 0 4px}
-.class.tile b{font-size:12.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:30px}
-.class.tile i{font-size:11px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.class.tile .tket{top:4px;font-size:11px}
-.class.tile .pbar{display:inline-block;vertical-align:middle;width:calc(100% - 40px);margin:4px 0 0}
-.class.tile .pnum{display:inline-block;vertical-align:middle;width:36px;margin:4px 0 0 4px;text-align:right;font-size:10.5px}
+.class.tile{padding:5px 8px 5px 9px;margin:0 0 4px;line-height:1.2}
+.class.tile b{font-size:12.5px}
+.class.tile i{font-size:11px;line-height:1.25;margin-top:1px}
+.class.tile .trow{margin-top:3px}
 .optmark{margin-bottom:2px}
-.class.tile{line-height:1.2}
-.class.tile .pbar,.class.tile .pnum{line-height:1;margin-top:3px}
-/* the dashed copies shown during Grover's rounds are slim (name only), so the stages never push the grid off screen */
-.class.tile.ghost{padding:2px 8px 3px 9px}
-.class.tile.ghost i,.class.tile.ghost .pbar,.class.tile.ghost .pnum{display:none}
+/* the dashed copies shown during Grover's rounds are slim (name and qubit value), so the stages never push the grid off screen */
+.class.tile.ghost{padding:3px 8px 3px 9px;border-radius:10px}
+.class.tile.ghost i,.class.tile.ghost .tico{display:none}
 .ttbar .ttkey{margin:0 0 0 auto;font-size:12.5px;color:var(--mute);text-decoration:underline dotted;text-underline-offset:3px;cursor:help}
 .ttbar .ttkey:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
