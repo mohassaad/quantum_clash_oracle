@@ -55,12 +55,46 @@ function courseCard(c, i) {
         <span class="acwrap"><input type="text" data-i="${i}" data-f="${f}" value="${esc(c[f])}" maxlength="60"
           data-ac role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" spellcheck="false"></span></label>`).join("")}
       <div class="filled" hidden></div>
+      ${sectionsBlock(c, i)}
       <div class="field"><span>Preference</span><div class="seg pref" role="group" aria-label="Preference for ${esc(short(c))}">
-        ${[["", "None"], ["A", "Slot A"], ["B", "Slot B"]].map(([v, label]) => `<button type="button" data-prefset="${i}" data-v="${v}"
-          aria-pressed="${(c.pref || "") === v}" title="${v ? "Prefers " + esc(slotName(S.options[v === "A" ? 0 : 1])) : "No preference: either slot is fine"}">${label}</button>`).join("")}
+        ${prefChoices(c).map(([v, label, t]) => `<button type="button" data-prefset="${i}" data-v="${v}"
+          aria-pressed="${(c.pref || "") === v}" title="${v ? "Prefers " + esc(slotName(t)) : "No preference: any section is fine"}">${label}</button>`).join("")}
       </div></div>
       <button type="button" class="remove" data-del="${i}" ${S.courses.length <= D.limits.min_courses ? "disabled" : ""}>Remove this course</button>
     </div>`;
+}
+
+// preference buttons: Slot A / Slot B in Our example; one per section (A to D) in Custom timetable
+function prefChoices(c) {
+  if (S.mode !== "custom" || !c.sections) return [["", "None"], ["A", "Slot A", S.options[0]], ["B", "Slot B", S.options[1]]];
+  return [["", "None"], ...c.sections.map((t, k) => [SEC_LETTERS[k], `${SEC_LETTERS[k]}`, t])];
+}
+
+// Custom timetable only: the course's own sections, 2 to 4, each a day and a slot
+const MAX_SECTIONS = 4;
+function sectionsBlock(c, i) {
+  if (S.mode !== "custom" || !c.sections) return "";
+  const opts = (t) => D.days.flatMap((d) => D.slots.map((s, k) => `<option value="${d}|${k + 1}" ${sameTime(t, [d, k + 1]) ? "selected" : ""}>${d} · ${esc(s.label)} · ${esc(s.time.split("–")[0])}</option>`)).join("");
+  return `<div class="field sections"><span>Sections <small>(2 to ${MAX_SECTIONS}: Grover picks one per course)</small></span>
+      <ol class="seclist">${c.sections.map((t, k) => `<li><b class="secl" aria-hidden="true">${SEC_LETTERS[k]}</b>
+        <select data-sec="${i}" data-k="${k}" aria-label="Section ${SEC_LETTERS[k]} of ${esc(short(c))}">${opts(t)}</select>
+        <button type="button" class="link secdel" data-secdel="${i}" data-k="${k}" ${c.sections.length <= 2 ? "disabled" : ""}
+          aria-label="Remove section ${SEC_LETTERS[k]}" title="${c.sections.length <= 2 ? "A course needs at least 2 sections" : "Remove this section"}">Remove</button></li>`).join("")}</ol>
+      <button type="button" class="link secadd" data-secadd="${i}" ${c.sections.length >= MAX_SECTIONS ? "disabled" : ""}>+ Add section</button>
+    </div>`;
+}
+
+// the global Slot A / Slot B changed (Setup or a drop on the timetable): in Custom timetable, a
+// course's first two sections that still matched the old slots follow them
+function followOptions(before) {
+  if (S.mode !== "custom") return;
+  for (const c of S.courses) {
+    if (!c.sections) continue;
+    for (const k of [0, 1]) {
+      const to = S.options[k];
+      if (sameTime(c.sections[k], before[k]) && !c.sections.some((t, j) => j !== k && sameTime(t, to))) c.sections[k] = [to[0], +to[1]];
+    }
+  }
 }
 
 function renderDrawer() {
@@ -149,6 +183,7 @@ function renderOracle() {
   const D2 = draft();                        // the current setup: its qubits follow edits before any run
   if (!D2) return;
   const names = S.courses.map(short), n = D2.courses.length;
+  if (D2.layout) return renderOracleMulti(D2, names);
   let q = n;
   const rows = D2.rules.map((r) => {
     const [a, b] = r.pair;
@@ -163,6 +198,29 @@ function renderOracle() {
   $("#oracle").innerHTML = `<h4 class="wire-h">Course qubits</h4><div class="wires">${wires}</div>`
     + `<h4 class="wire-h">Checker qubits (clash rules)</h4>`
     + (rows ? `<div class="rules">${rows}</div>` : `<p class="empty">No rules yet: the oracle has no checker qubits.</p>`)
+    + `<p class="oracle-prefs">${prefs.length ? "Preferences (extra controls on the phase flip): " + prefs.join(", ") + "." : "No preferences: stage 1 (hard rules only)."}</p>`;
+}
+
+// the oracle panel with sections: each course's qubits and sections, then the checkers in qubit order
+function renderOracleMulti(d, names) {
+  const span = (c) => (c.bits === 1 ? `q${c.offset}` : `q${c.offset}–q${c.offset + c.bits - 1}`);
+  const wires = d.courses.map((c, i) => `<div class="wire" style="--c:${color(i)}"><span class="q">${span(d.layout[i])}</span>
+      <span><b>${esc(names[i] ?? c.short)}</b> <small>${esc(c.name)} · ${d.layout[i].sections.map((t, k) => `${SEC_LETTERS[k]} = ${t[0]} S${t[1]} (${k.toString(2).padStart(d.layout[i].bits, "0")})`).join(", ")}${c.prefer_slot ? ` · prefers ${c.prefer_slot}` : ""}</small></span></div>`).join("");
+  let q = d.n_decision;
+  const qOf = new Map(d.checkerPlan.map((c) => [c.kind === "rule" ? key(c.pair) : `v${c.course}`, `q${q++}`]));
+  const rows = d.rules.map((r) => {
+    const [a, b] = r.pair, qn = !r.on ? "off" : qOf.get(key(r.pair)) || "—";
+    const never = r.on && !qOf.has(key(r.pair)) ? " · never at the same time: always met" : "";
+    return `<button type="button" class="rule oracle-q ${r.on ? "on" : "off"}" data-rule="${key(r.pair)}" data-src="${r.source}" aria-pressed="${r.on}">
+      <span class="q">${qn}</span><span><b>${esc(names[a] ?? "?")} ≠ ${esc(names[b] ?? "?")}</b> <small>${esc(r.reasons.join(", "))}${never}${r.source === "custom" ? " · click to delete" : ""}</small></span></button>`;
+  }).join("");
+  const unused = d.checkerPlan.filter((c) => c.kind === "valid").map((c) => `<div class="wire"><span class="q">${qOf.get(`v${c.course}`)}</span>
+      <span><b>${esc(names[c.course])}</b> <small>3 sections on 2 qubits: rejects the unused code 11</small></span></div>`).join("");
+  const prefs = d.courses.map((c, i) => (c.prefer_slot ? `<b>${esc(names[i] ?? c.short)}</b> prefers section ${c.prefer_slot}` : "")).filter(Boolean);
+  $("#oracle").innerHTML = `<h4 class="wire-h">Course qubits (each course's section, as a binary number)</h4><div class="wires">${wires}</div>`
+    + `<h4 class="wire-h">Checker qubits (clash rules: are the two chosen sections at the same time?)</h4>`
+    + (rows ? `<div class="rules">${rows}</div>` : `<p class="empty">No rules yet: the oracle has no checker qubits.</p>`)
+    + (unused ? `<div class="wires">${unused}</div>` : "")
     + `<p class="oracle-prefs">${prefs.length ? "Preferences (extra controls on the phase flip): " + prefs.join(", ") + "." : "No preferences: stage 1 (hard rules only)."}</p>`;
 }
 
@@ -189,9 +247,11 @@ function moveCourse(from, to) {
 }
 
 function setCandidate(bit, day, slot) {
+  const before = S.options.map((o) => [...o]);
   const other = S.options[1 - bit];
   if (other[0] === day && other[1] === slot) S.options[1 - bit] = [...S.options[bit]];   // dropped on the other slot: swap
   S.options[bit] = [day, slot];
+  followOptions(before);
   for (const b of [0, 1]) $("#opt" + b).value = S.options[b].join("|");
   renderCourses();
   edited(`${slotName(S.options[bit])} is now Slot ${"AB"[bit]}`);

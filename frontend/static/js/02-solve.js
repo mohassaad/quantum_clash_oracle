@@ -13,15 +13,39 @@ const rcolor = (i) => `var(--k${rcol(i)})`;
 const tileVars = (i) => { const k = rcol(i); return `--tf:var(--t${k});--tx:var(--x${k})`; };
 const freeColour = () => { const used = new Set(S.courses.map((c) => c.col)); let k = 0; while (used.has(k)) k++; return k; };
 const slotName = (o) => `${o[0]} · Slot ${o[1]}`;
-const nPrefs = (r) => r.prefs.length + (r.prefs_b || []).length;
+const nPrefs = (r) => r.prefs_at ? r.prefs_at.length : r.prefs.length + (r.prefs_b || []).length;
+
+// ---------------------------------------------------------------- sections (Custom timetable)
+// In Custom timetable mode each course can have its own 2 to 4 sections (a day and a slot each).
+// A result with "layout" uses them: course i is the plan's bits offset .. offset+bits-1, read as a
+// binary number (its section index). Without "layout" a plan has one bit per course (Slot A / B).
+const SEC_LETTERS = "ABCD";
+const sameTime = (a, b) => !!a && !!b && a[0] === b[0] && +a[1] === +b[1];
+const secOf = (plan, i, r = R) => (r.layout ? parseInt(plan.substr(r.layout[i].offset, r.layout[i].bits), 2) : +plan[i]);
+const codeOf = (plan, i, r = R) => (r.layout ? plan.substr(r.layout[i].offset, r.layout[i].bits) : plan[i]);
+const timeOf = (plan, i, r = R) => (r.layout ? r.layout[i].sections[secOf(plan, i, r)] : r.options[+plan[i]]);
+const sectionsOf = (i, r = R) => (r.layout ? r.layout[i].sections : r.options);
+const planBits = (r = R) => (r.layout ? r.layout.reduce((n, c) => n + c.bits, 0) : r.courses.length);
+const courseOfBit = (k, r = R) => (r?.layout ? r.layout.findIndex((c) => k >= c.offset && k < c.offset + c.bits) : k);
+// a plan as each course's section letter ("BAD"), or its bits in the 2-slot model
+const planName = (p, r = R) => (r.layout ? r.courses.map((_, i) => SEC_LETTERS[secOf(p, i, r)] ?? "?").join("") : p);
+const planLabel = (p, r = R) => (r?.layout ? `${planName(p, r)} · ${p}` : p);
+const multiMode = () => S.mode === "custom" && S.courses.some((c) => c.sections && !(c.sections.length === 2
+  && sameTime(c.sections[0], S.options[0]) && sameTime(c.sections[1], S.options[1])));
 const slotTime = (s) => D.slots[s - 1].time;
 
 function payload() {
+  const custom = S.mode === "custom";
+  const extra = custom ? S.courses.map((c, i) => [i, SEC_LETTERS.indexOf(c.pref || "-")]).filter(([, k]) => k >= 2) : [];
   return {
-    courses: S.courses.map((c) => Object.fromEntries(FIELDS.map((f) => [f, c[f] || ""]))),
+    // Custom timetable: every course sends its own sections (the server treats "the two global slots
+    // everywhere" exactly like before); Our example never does
+    courses: S.courses.map((c) => ({ ...Object.fromEntries(FIELDS.map((f) => [f, c[f] || ""])),
+      ...(custom && c.sections ? { sections: c.sections.map((t) => [t[0], +t[1]]) } : {}) })),
     options: S.options,
     prefs: S.courses.map((c, i) => (c.pref === "A" ? i : -1)).filter((i) => i >= 0),
     prefs_b: S.courses.map((c, i) => (c.pref === "B" ? i : -1)).filter((i) => i >= 0),
+    ...(extra.length ? { prefs_extra: extra } : {}),
     disabled: S.disabled, extra: S.extra,
     rounds: S.autoRounds ? null : S.rounds, shots: S.shots, seed: S.seed, show_fixed: S.showFixed,
     curve: false,                 // the curve is loaded lazily by the Analysis section
@@ -131,8 +155,15 @@ function setupCheck() {
   if (n < D.limits.min_courses || n > D.limits.max_courses) return { ok: false, why: `Use between ${D.limits.min_courses} and ${D.limits.max_courses} courses.` };
   const shorts = S.courses.map((c) => lc(short(c)));
   if (new Set(shorts).size !== shorts.length) return { ok: false, why: "Two courses have the same short name: give each one its own." };
-  const q = n + localRules().filter((r) => r.on).length;
-  if (q > D.limits.max_qubits) return { ok: false, why: `${q} qubits: the simulator is limited to ${D.limits.max_qubits}. Remove some rules or courses.` };
+  if (S.mode === "custom") {
+    const dup = S.courses.find((c) => (c.sections || []).some((t, k) => c.sections.findIndex((u) => sameTime(u, t)) !== k));
+    if (dup) return { ok: false, why: `${short(dup)} has two sections at the same time: give each section its own day and slot.` };
+  }
+  const d = multiMode() ? draft() : null;
+  const q = d ? d.qubits : n + localRules().filter((r) => r.on).length;
+  if (q > D.limits.max_qubits) return { ok: false, why: d
+    ? `${q} qubits needed (${d.n_decision} for the courses' sections + ${d.checkers} checkers): the limit is ${D.limits.max_qubits}. Remove a section, a rule or a course.`
+    : `${q} qubits: the simulator is limited to ${D.limits.max_qubits}. Remove some rules or courses.` };
   return { ok: true, why: `Run Grover for this setup on the simulator (${q} qubits, ${S.shots} shots)` };
 }
 
@@ -243,6 +274,7 @@ function draft() {
 function localResult() {
   const n = S.courses.length;
   if (n < D.limits.min_courses || n > D.limits.max_courses) return null;
+  if (multiMode()) return localMulti();
   const rules = localRules(), on = rules.filter((r) => r.on).map((r) => r.pair);
   const A = S.courses.map((c, i) => (c.pref === "A" ? i : -1)).filter((i) => i >= 0);
   const B = S.courses.map((c, i) => (c.pref === "B" ? i : -1)).filter((i) => i >= 0);
@@ -267,6 +299,47 @@ function localResult() {
     qubits: n + on.length, n_states: 2 ** n, classical_checks: 2 ** n, valid, counts: {}, answer: null, answer_valid: false,
     rounds: lastFinal?.rounds ?? 0, best_rounds: null, success_rate: 0, theory: 0, random_guess: valid.length / 2 ** n,
     shots: S.shots, suggestions: lastFinal?.suggestions || [], fixed, plans, curve: null, circuit: null };
+}
+
+// the multislot model here, as backend/multislot.py does it: ceil(log2 K) qubits per course, a checker
+// per rule whose courses share a time, one per 3-section course without a preference (unused code "11")
+function localMulti() {
+  const n = S.courses.length, rules = localRules(), on = rules.filter((r) => r.on).map((r) => r.pair);
+  const secs = S.courses.map((c) => (c.sections || S.options).map((t) => [t[0], +t[1]]));
+  let offset = 0;
+  const layout = secs.map((s) => { const bits = Math.ceil(Math.log2(Math.max(2, s.length))); const c = { k: s.length, bits, offset, sections: s }; offset += bits; return c; });
+  const nd = offset;
+  const prefsAt = S.courses.map((c, i) => [i, SEC_LETTERS.indexOf(c.pref || "-")]).filter(([i, k]) => k >= 0 && k < secs[i].length);
+  const prefMap = new Map(prefsAt);
+  const checkers = [];
+  for (const [a, b] of on) {
+    const bad = [];
+    secs[a].forEach((ta, ca) => secs[b].forEach((tb, cb) => { if (sameTime(ta, tb)) bad.push([ca, cb]); }));
+    if (bad.length) checkers.push({ kind: "rule", pair: [a, b], bad });
+  }
+  secs.forEach((s, i) => { if (s.length === 3 && !prefMap.has(i)) checkers.push({ kind: "valid", course: i, unused: [3] }); });
+  const enc = (choice) => choice.map((k, i) => k.toString(2).padStart(layout[i].bits, "0")).join("");
+  const valid = [];
+  let total = 1;
+  for (const s of secs) total *= s.length;
+  for (let idx = 0; idx < total; idx++) {
+    const choice = [];
+    let x = idx;
+    for (const s of secs) { choice.push(x % s.length); x = Math.floor(x / s.length); }
+    if (on.some(([a, b]) => sameTime(secs[a][choice[a]], secs[b][choice[b]]))) continue;
+    if (prefsAt.some(([i, k]) => choice[i] !== k)) continue;
+    valid.push(enc(choice));
+  }
+  valid.sort();
+  const courses = S.courses.map((c, i) => ({ name: c.name, short: short(c), lecturer: c.lecturer, group: c.group, room: c.room,
+    color: color(i), prefer: prefMap.has(i), prefer_slot: prefMap.has(i) ? SEC_LETTERS[prefMap.get(i)] : null }));
+  return { pending: true, multislot: true, layout, checkerPlan: checkers, n_decision: nd, checkers: checkers.length,
+    stage: prefsAt.length ? 2 : 1, courses, options: S.options.map((o) => [...o]), rules,
+    prefs: prefsAt.filter(([, k]) => k === 0).map(([i]) => i), prefs_b: prefsAt.filter(([, k]) => k === 1).map(([i]) => i), prefs_at: prefsAt,
+    qubits: nd + checkers.length, n_states: 2 ** nd, n_plans: total, classical_checks: total, valid, counts: {}, answer: null,
+    answer_valid: false, rounds: 0, best_rounds: null, success_rate: 0, theory: 0, random_guess: valid.length / total,
+    shots: S.shots, suggestions: [], fixed: [], plans: {}, curve: null, circuit: null,
+    hasConstraints: prefsAt.length > 0 || checkers.some((c) => c.kind === "rule") };
 }
 
 let toastTimer = null;

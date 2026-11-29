@@ -81,7 +81,7 @@ function renderBits(bits) {
   want.forEach((ch, k) => {
     const d = have[k];
     d.style.setProperty("--d", `${Math.min(k, 6) * 8}ms`);           // small stagger: the last digit ends by 248 ms
-    d.style.setProperty("--c", `var(--d${rcol(k)})`);   // each digit in its course's colour
+    d.style.setProperty("--c", `var(--d${rcol(Math.max(0, courseOfBit(k)))})`);   // each digit in its course's colour
     d.style.setProperty("--b", ch === "1" ? 1 : ch === "?" ? 2 : 0);
   });
   if (first || reduceMotion.matches) return;
@@ -112,8 +112,8 @@ function renderAnswer() {
 
 function summary(r) {
   return {
-    "Grover's answer": r.answer || "none",
-    "Valid plans": `${r.valid.length} of ${r.n_states}` + (r.valid.length && r.valid.length <= 4 ? ` (${r.valid.join(", ")})` : ""),
+    "Grover's answer": r.answer ? planLabel(r.answer, r) : "none",
+    "Valid plans": `${r.valid.length} of ${r.n_plans ?? r.n_states}` + (r.valid.length && r.valid.length <= 4 ? ` (${r.valid.map((p) => planName(p, r)).join(", ")})` : ""),
     "Active rules": r.rules.filter((x) => x.on).length,
     "Preferences": nPrefs(r),
     "Qubits": r.qubits,
@@ -143,7 +143,7 @@ function renderMetrics() {
   if (R.pending) {                                   // classical numbers now, Grover's numbers when they arrive
     const m = [
       ["Success rate", sk, "Grover is running"],
-      ["Valid plans", esc(`${R.valid.length} of ${R.n_states}`), esc(`random guess ${pct(R.random_guess)}`)],
+      ["Valid plans", esc(`${R.valid.length} of ${R.n_plans ?? R.n_states}`), esc(`random guess ${pct(R.random_guess)}`)],
       ["Oracle calls", sk, esc(`brute force checks ${R.classical_checks}`)],
       ["Qubits", esc(R.qubits), esc(`${R.courses.length} courses + ${R.rules.filter((r) => r.on).length} checkers`)],
     ];
@@ -152,21 +152,23 @@ function renderMetrics() {
   }
   const m = [
     ["Success rate", ran ? pct(R.success_rate) : "—", ran ? `theory ${pct(R.theory)}` : "Grover did not run"],
-    ["Valid plans", `${R.valid.length} of ${R.n_states}`, `random guess ${pct(R.random_guess)}`],
+    ["Valid plans", `${R.valid.length} of ${R.n_plans ?? R.n_states}`, `random guess ${pct(R.random_guess)}`],
     ["Oracle calls", ran ? R.rounds : "—", ran ? `${R.best_rounds} is best · brute force checks ${R.classical_checks}` : `brute force checks ${R.classical_checks}`],
-    ["Qubits", R.qubits, `${R.courses.length} courses + ${R.rules.filter((r) => r.on).length} checkers`],
+    ["Qubits", R.qubits, R.layout ? `${R.n_decision} for ${R.courses.length} courses' sections + ${R.checkers} checkers`
+      : `${R.courses.length} courses + ${R.rules.filter((r) => r.on).length} checkers`],
   ];
   $("#metrics").innerHTML = m.map(([k, v, s]) => `<div class="metric"><div class="k">${k}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join("");
 }
 
 // ---------------------------------------------------------------- timetable
 function entriesFor(plan) {
-  const out = R.courses.map((c, i) => ({ ...c, day: R.options[+plan[i]][0], slot: R.options[+plan[i]][1], decision: true, i }));
+  // each course at its chosen section (Slot A / B, or one of its own sections in Custom timetable)
+  const out = R.courses.map((c, i) => { const t = timeOf(plan, i); return { ...c, day: t[0], slot: +t[1], sec: secOf(plan, i), decision: true, i }; });
   return out.concat(R.fixed.map((f) => ({ ...f, short: f.name, decision: false })));
 }
 
 function renderViews() {
-  const all = entriesFor(R.answer || "0".repeat(R.courses.length));
+  const all = entriesFor(R.answer && R.plans[R.answer] ? R.answer : R.valid[0] || "0".repeat(planBits()));
   const groups = [["group", "Student group"], ["lecturer", "Lecturer"], ["room", "Room"]];
   let html = `<option value="all">Everyone</option>`;
   for (const [f, label] of groups) {
@@ -180,10 +182,10 @@ function renderViews() {
 
 function currentPlan() {
   if (S.shown && R.plans[S.shown]) return S.shown;
-  if (R.answer) return R.answer;
+  if (R.answer && R.plans[R.answer]) return R.answer;            // with sections, an unused code is no timetable
   if (R.pending && lastFinal?.answer && R.valid.includes(lastFinal.answer)) return lastFinal.answer;
   if (R.valid.length) return R.valid[0];
-  return "0".repeat(R.courses.length);
+  return "0".repeat(planBits());
 }
 
 // every plan, valid ones first; inside each group the most measured first, then in bit order
@@ -198,7 +200,7 @@ function renderPlanSwitcher(plan, clashes, entries) {
   const order = planOrder(), at = order.indexOf(plan);
   const label = (p) => {
     const c = (R.plans[p] || []).length;
-    return `${p} · ${R.valid.includes(p) ? "valid" : c ? `${c} clash${c === 1 ? "" : "es"}` : "preference not met"}`;
+    return `${planName(p)} · ${R.valid.includes(p) ? "valid" : c ? `${c} clash${c === 1 ? "" : "es"}` : "preference not met"}`;
   };
   const nValid = R.valid.length;
   $("#plans").innerHTML = `
@@ -241,7 +243,7 @@ function renderTimetable() {
   const visible = (e) => S.view === "all" || String(e[vf] || "").toLowerCase() === vv.toLowerCase();
   const shown = entries.map((e, idx) => ({ e, idx })).filter(({ e }) => visible(e));
   const hot = new Set(clashes.flatMap(([a, b]) => (visible(entries[a]) || visible(entries[b]) ? [entries[a].day + entries[a].slot] : [])));
-  const cand = new Set(R.options.map((o) => o[0] + o[1]));
+  const cand = new Set((R.layout ? R.layout.flatMap((c) => c.sections) : R.options).map((o) => o[0] + o[1]));
 
   // small glyphs on the tiles: lab or lecture (top left; a warning sign when the course clashes), and "..."
 const TILE_ICON = {
@@ -260,26 +262,29 @@ const TILE_ICON = {
       const tip = [e.name, [e.room, e.lecturer, e.group].filter(Boolean).join(" · "), ...why].filter(Boolean).join("\n");
       return `<div class="class fx${why.length ? " bad" : ""}" title="${esc(tip)}"><b>${esc(e.name)}</b><i>${esc(e.room || "")}</i></div>`;
     }
-    const bit = +plan[e.i];
-    const prob = m ? (bit ? m[e.i] : 1 - m[e.i]) : null;
+    const sec = secOf(plan, e.i), code = codeOf(plan, e.i);
+    const prob = m ? m[e.i][sec] : null;
     const share = prob === null ? "" : prob > 0 && prob < 0.01 ? "<1%" : `${Math.round(100 * prob)}%`;
     const who = (e.lecturer || "").replace(/^Dr\.?\s+/, "");
-    const tip = [e.name, [e.room, e.lecturer, e.group].filter(Boolean).join(" · "),
-      prob === null ? "" : `${share} of Grover's shots put ${e.short} in slot ${"AB"[bit]}`, ...why].filter(Boolean).join("\n");
+    const where = R.layout ? `section ${SEC_LETTERS[sec]} (${e.day} · Slot ${e.slot})` : `slot ${"AB"[sec]}`;
+    const tip = [e.name, [e.room, e.lecturer, e.group].filter(Boolean).join(" · "), R.layout ? `Section ${SEC_LETTERS[sec]} of ${R.layout[e.i].k}` : "",
+      prob === null ? "" : `${share} of Grover's shots put ${e.short} in ${where}`, ...why].filter(Boolean).join("\n");
     const glyph = why.length ? TILE_ICON.clash : /\blab\b/i.test(`${e.name} ${e.room}`) ? TILE_ICON.lab : TILE_ICON.lecture;
     return `<div class="class tile${why.length ? " bad" : ""}" data-q="${e.i}" tabindex="0" style="--c:${rcolor(e.i)};${tileVars(e.i)}${prob === null ? "" : `;--p:${prob.toFixed(3)}`}" title="${esc(tip)}">
       <span class="thead">${glyph}<b>${esc(e.name)}</b><button type="button" class="tmore" data-tile-edit="${e.i}" aria-label="Edit ${esc(e.short || e.name)}" title="Edit ${esc(e.short || e.name)}">${TILE_ICON.more}</button></span>
       <i>${why.length ? `<span class="tclash">Clash</span> ` : ""}${esc(e.room || who || "")}</i>
-      <span class="trow"><span class="tket" aria-label="qubit value">|${bit}⟩</span>${prob === null ? "" : `<span class="pbar" aria-hidden="true"><span></span></span><span class="pnum" title="${share} of Grover's shots put this course here">${share}</span>`}</span></div>`;
+      <span class="trow"><span class="tket" aria-label="${R.layout ? `section ${SEC_LETTERS[sec]}, qubits ${code}` : "qubit value"}">${R.layout ? `${SEC_LETTERS[sec]} ` : ""}|${code}⟩</span>${prob === null ? "" : `<span class="pbar" aria-hidden="true"><span></span></span><span class="pnum" title="${share} of Grover's shots put this course here">${share}</span>`}</span></div>`;
   };
   const cell = (d, s) => shown.filter(({ e }) => e.day === d && e.slot === s).map(card).join("");
 
-  const stageDays = new Set(R.options.map((o) => o[0])), stageRows = new Set(R.options.map((o) => o[1]));
+  // the candidate cells: Slot A and B, or every course's sections (Custom timetable)
+  const stageCells = R.layout ? R.layout.flatMap((c) => c.sections) : R.options;
+  const stageDays = new Set(stageCells.map((o) => o[0])), stageRows = new Set(stageCells.map((o) => +o[1]));
   let grid = `<div class="scroll tt-grid"><table class="week"><thead><tr><th class="t"></th>${D.days.map((d) => `<th${stageDays.has(d) ? ' class="stagecol"' : ""}>${d}</th>`).join("")}</tr></thead><tbody>`;
   D.slots.forEach((s, k) => {
     grid += `<tr><td class="t${stageRows.has(k + 1) ? " stagerow" : ""}" title="${esc(s.label)}, ${esc(s.time)}"><b>${esc(s.label)}</b><span>${esc(s.time)}</span></td>`;
     for (const d of D.days) {
-      const opt = R.options.findIndex((o) => o[0] === d && o[1] === k + 1);
+      const opt = R.layout ? -1 : R.options.findIndex((o) => o[0] === d && o[1] === k + 1);   // "Slot A |0⟩" marks: 2-slot model only
       const cls = [hot.has(d + (k + 1)) ? "hot" : "", cand.has(d + (k + 1)) ? "cand stage" : ""].filter(Boolean).join(" ");
       grid += `<td class="${cls}" data-cell="${d}|${k + 1}">${opt >= 0 ? `<span class="optmark">Slot ${"AB"[opt]} <em>|${opt}⟩</em></span>` : ""}${cell(d, k + 1)}</td>`;
     }
@@ -302,11 +307,16 @@ const TILE_ICON = {
 let lastCollapse = null;
 let threadRO = null;
 
-// share of the shots that put each course in slot B (bit 1); null before Grover's counts arrive
+// share of the shots that put each course in each of its sections: m[course][section]; null before
+// Grover's counts arrive (2-slot model: [slot A, slot B])
 function marginals() {
   const counts = R.counts || {}, total = Object.values(counts).reduce((a, b) => a + b, 0);
   if (!total || R.pending) return null;
-  return R.courses.map((_, q) => Object.entries(counts).reduce((n, [p, c]) => n + (p[q] === "1" ? c : 0), 0) / total);
+  return R.courses.map((_, q) => {
+    const share = sectionsOf(q).map(() => 0);
+    for (const [p, c] of Object.entries(counts)) { const k = secOf(p, q); if (k < share.length) share[k] += c / total; }
+    return share;
+  });
 }
 
 // everything that moves in the timetable; any new render cancels what is still running
@@ -336,7 +346,7 @@ function timetableFx(plan, snap) {
   threadRO.observe(wrap);
   // Grover's rounds and the measurement play on first load, when the answer changes, for New shots
   // and Replay; an edit that keeps the same answer updates quietly. Nothing moves with reduced motion.
-  const k = `${plan}|${S.seed}|${R.options.join("/")}`;
+  const k = `${plan}|${S.seed}|${R.options.join("/")}|${R.key || ""}`;
   const fresh = !R.pending && plan === R.answer && marginals() && k !== lastCollapse;
   if (fresh) lastCollapse = k;
   if (!wrap.offsetParent || calm()) { drawThreads(wrap, { animate: false }); return; }
@@ -480,7 +490,6 @@ function hookThreads(wrap) {
 //   measurement    the copies in the other slots vanish, the courses settle and their bars fill.
 // About 2.5 s in all; any edit or click that re-renders the timetable stops it.
 function playRounds(wrap, plan) {
-  const cellOf = (bit) => wrap.querySelector(`td[data-cell="${R.options[bit][0]}|${R.options[bit][1]}"]`);
   const M = R.valid.length, N = R.n_states, k = Math.max(0, R.rounds | 0);
   const theta = Math.asin(Math.sqrt(Math.min(1, M / N)));
   const P = (j) => Math.sin((2 * j + 1) * theta) ** 2;          // = the exact simulation (see the Analysis section)
@@ -492,27 +501,38 @@ function playRounds(wrap, plan) {
 
   // every course also appears in the other stage, below that stage's own courses, as a dashed copy:
   // the stage grows to hold it, so nothing is drawn on top of anything else
+  // a copy in every other section of the course (one other slot in the 2-slot model)
+  const others = (q) => {
+    const now = secOf(plan, q);
+    return sectionsOf(q).map((t, k) => ({ t, k })).filter(({ k }) => k !== now).map(({ t, k }) => ({
+      cell: wrap.querySelector(`td[data-cell="${t[0]}|${t[1]}"]`),
+      ket: R.layout ? `${SEC_LETTERS[k]} |${k.toString(2).padStart(R.layout[q].bits, "0")}⟩` : `|${k}⟩` }));
+  };
   const tiles = [...wrap.querySelectorAll(".tile[data-q]")];
   const copies = [];
   tiles.forEach((t) => {
-    const bit = +plan[+t.dataset.q], other = cellOf(1 - bit);
-    if (!other) return;
-    const g = t.cloneNode(true);
-    g.classList.add("ghost");
-    g.removeAttribute("tabindex"); g.removeAttribute("title"); g.removeAttribute("data-q");
-    // slim: the name and the other qubit value only (no edit button, no bar)
-    const ket = Object.assign(document.createElement("span"), { className: "tket", textContent: `|${1 - bit}⟩` });
-    g.querySelector(".tmore")?.replaceWith(ket);
-    g.querySelector(".trow")?.remove();
-    other.appendChild(g);
-    copies.push([t, g]);
+    for (const o of others(+t.dataset.q)) {
+      if (!o.cell) continue;
+      const g = t.cloneNode(true);
+      g.classList.add("ghost");
+      g.removeAttribute("tabindex"); g.removeAttribute("title"); g.removeAttribute("data-q");
+      // slim: the name and the other qubit value only (no edit button, no bar)
+      const ket = Object.assign(document.createElement("span"), { className: "tket", textContent: o.ket });
+      g.querySelector(".tmore")?.replaceWith(ket);
+      g.querySelector(".trow")?.remove();
+      o.cell.appendChild(g);
+      copies.push([t, g]);
+    }
   });
+  const animated = new Set();                    // each course's own tile animates once, however many copies
   copies.forEach(([t, g], i) => {
     const h = g.offsetHeight, delay = i * STAG, at = (ms) => ms / T;
     const roundsOf = (home) => steps.map((j, s2) => ({ offset: at(SPLIT + (s2 + 1) * ROUND), opacity: home ? 0.3 + 0.7 * P(j) : 0.08 + 0.5 * (1 - P(j)) }));
     const timing = { duration: T, delay, easing: "linear", fill: "both" };
+    const first = !animated.has(t);
+    animated.add(t);
     // the course in its own slot: half there at first, then as likely as a valid plan, then all there
-    FX.anims.push(t.animate([{ offset: 0, opacity: 0.5, filter: "blur(1.5px)" }, { offset: at(SPLIT), opacity: 0.5, filter: "blur(0px)" },
+    if (first) FX.anims.push(t.animate([{ offset: 0, opacity: 0.5, filter: "blur(1.5px)" }, { offset: at(SPLIT), opacity: 0.5, filter: "blur(0px)" },
       ...roundsOf(true).map((f) => ({ ...f, filter: "blur(0px)" })),
       { offset: at(T - MEASURE * 0.6), opacity: 1, transform: "scale(1.02)" }, { offset: 1, opacity: 1, transform: "none" }], timing));
     // its copy in the other slot: grows in, fades with every round, shrinks away at the measurement
@@ -522,7 +542,7 @@ function playRounds(wrap, plan) {
       { offset: at(T - MEASURE), height: `${h}px`, marginBottom: "6px", opacity: 0.12 },
       { offset: 1, height: "0px", marginBottom: "0px", opacity: 0, paddingTop: "0px", paddingBottom: "0px" }], { ...timing, easing: "ease-in-out" }));
     // the bar fills and the share appears as the course settles
-    const bar = t.querySelector(".pbar span"), num = t.querySelector(".pnum");
+    const bar = first && t.querySelector(".pbar span"), num = first && t.querySelector(".pnum");
     if (bar) FX.anims.push(bar.animate([{ width: "0%" }, { width: getComputedStyle(bar).width }], { duration: MEASURE, delay: delay + T - MEASURE, easing: ease, fill: "backwards" }));
     if (num) FX.anims.push(num.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MEASURE, delay: delay + T - MEASURE, fill: "backwards" }));
   });
@@ -538,7 +558,7 @@ function playRounds(wrap, plan) {
     say(`Round ${j} of ${k} · ${pct(P(j))} on valid plans`);
     wrap.querySelectorAll("td.stage").forEach((td) => { td.classList.remove("pulse"); void td.offsetWidth; td.classList.add("pulse"); });
   }));
-  later(SPLIT + steps.length * ROUND, () => say(`Measured · |${plan}⟩`));
+  later(SPLIT + steps.length * ROUND, () => say(R.layout ? `Measured · ${planName(plan)} · |${plan}⟩` : `Measured · |${plan}⟩`));
   const end = T + Math.max(0, copies.length - 1) * STAG + 30;
   later(end, () => {
     FX.anims.forEach((x) => x.cancel());                         // the final frames equal the normal look
@@ -565,8 +585,8 @@ function hbars(el, counts, valid, plans, total) {
   const max = Math.max(1, ...plans.map((p) => counts[p] || 0));
   el.innerHTML = plans.map((p) => {
     const n = counts[p] || 0;
-    return `<div class="hbar ${valid.includes(p) ? "ok" : ""}" title="${p}: ${n} shots${valid.includes(p) ? " (valid)" : ""}">
-      <span class="lab">${p}</span><span class="track"><span class="fill" style="width:${(100 * n / max).toFixed(1)}%;display:block"></span></span>
+    return `<div class="hbar ${valid.includes(p) ? "ok" : ""}" title="${esc(planLabel(p))}: ${n} shots${valid.includes(p) ? " (valid)" : ""}">
+      <span class="lab">${esc(planLabel(p))}</span><span class="track"><span class="fill" style="width:${(100 * n / max).toFixed(1)}%;display:block"></span></span>
       <span class="num">${n}${total ? ` · ${pct(n / total)}` : ""}</span></div>`;
   }).join("");
 }

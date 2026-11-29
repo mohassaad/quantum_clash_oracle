@@ -33,10 +33,10 @@ function renderCircStats(st) {
     return;
   }
   const pl = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`;
-  $("#circLede").textContent = `${st.qubits} qubits: ${st.courses} for the courses and ${pl(st.checkers, "rule checker")}. `
+  $("#circLede").textContent = `${st.qubits} qubits: ${st.decision ?? st.courses} for the courses${st.decision ? "' sections" : ""} and ${pl(st.checkers, st.decision ? "checker" : "rule checker")}. `
     + `Grover repeats the oracle and the diffuser ${pl(st.rounds, "time")}, then measures.`;
   const m = [
-    ["Qubits", st.qubits, `${st.courses} courses + ${st.checkers} checkers`],
+    ["Qubits", st.qubits, st.decision ? `${st.decision} section qubits + ${st.checkers} checkers` : `${st.courses} courses + ${st.checkers} checkers`],
     ["Gates as drawn", st.drawn_gates, pl(st.rounds, "round")],
     ["After compiling", st.compiled.gates, `depth ${st.compiled.depth} · basis cx, rz, sx, x`],
     ["CNOTs", st.compiled.cx, "the noisiest gate on real chips"],
@@ -157,7 +157,7 @@ function ibmState() {
   if (!d) return { ok: false, why: "Waiting for the first result…" };
   if (!setupCheck().ok) return { ok: false, why: `Disabled: ${setupCheck().why}` };
   if (!d.valid.length) return { ok: false, why: "No plan obeys every rule, so there is nothing to search for." };
-  if (!d.rules.some((x) => x.on) && !nPrefs(d)) return { ok: false, why: "No rules or preferences: nothing to search for." };
+  if (d.layout ? !d.hasConstraints : !d.rules.some((x) => x.on) && !nPrefs(d)) return { ok: false, why: "No rules or preferences: nothing to search for." };
   return { ok: true, why: `${d.qubits} qubits, ${Math.min(S.shots, a.max_shots)} shots.${outdated() ? " The simulator runs first, so the two can be compared." : ""}` };
 }
 

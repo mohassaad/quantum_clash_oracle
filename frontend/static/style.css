@@ -361,7 +361,7 @@ table.data{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-num
 .toast.show{opacity:1;transform:translate3d(-50%,0,0)}
 .toast b{font-family:var(--mono);font-weight:500}
 .prefwrap{flex:1}
-.seg.pref{display:grid;grid-template-columns:repeat(3,1fr);width:100%}
+.seg.pref{display:grid;grid-template-columns:none;grid-auto-columns:1fr;grid-auto-flow:column;width:100%}   /* None + Slot A/B, or None + one per section (up to 5) */
 .seg.pref button{padding:4px 6px;min-height:30px;font-size:12.5px;white-space:nowrap}
 .course-foot{align-items:flex-end}
 
@@ -978,3 +978,15 @@ html[data-theme="light"] .loader-wrapper { color: #10192b; }
 /* Stop, under the animation: one of our secondary buttons (Esc does the same) */
 #lga-loader-overlay { flex-direction: column; }
 #lga-loader-overlay .loader-stop { position: relative; z-index: 3; margin-top: 46px; min-height: 34px; padding: 5px 20px; }
+
+/* a course's own sections (Custom timetable), in the course drawer */
+.field.sections > span small{font-weight:400;color:var(--mute)}
+.seclist{list-style:none;margin:6px 0 4px;padding:0;display:grid;gap:6px}
+.seclist li{display:flex;align-items:center;gap:8px}
+.seclist .secl{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;font:600 12px var(--mono);
+  color:var(--paper);background:var(--c,var(--ink))}
+.seclist select{flex:1;min-width:0}
+.seclist .secdel{font-size:12.5px}
+
+.secadd{font-size:13px;padding:2px 0}
+#drawerBody .secadd:disabled,#drawerBody .secdel:disabled{color:var(--faint);cursor:not-allowed;text-decoration:none;opacity:.7}
