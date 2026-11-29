@@ -107,7 +107,7 @@ function applyResult(data, ms) {
   setStatus("ok", `Up to date · ${R.courses.length} courses · ${on} rule${on === 1 ? "" : "s"} · ${nPrefs(R)} preference${nPrefs(R) === 1 ? "" : "s"} · ${R.qubits} qubits · `
     + (ms === null ? "instant (seen before)" : ms === 0 ? "precomputed" : `${(ms / 1000).toFixed(2)} s`));
   renderRunStep();
-  if (TAB.idx) renderTab(TAB.idx);               // the open tab follows; hidden ones render when opened
+  for (const i of [1, 2]) if (TAB.near[i]) renderTab(i);   // sections near the viewport follow; the others draw when they get near
   notifyTabs(R, ms === 0);
   if (firstFinal) {
     firstFinal = false;
@@ -166,7 +166,7 @@ function preview() {
   viewState("pending");
   $("#answer").classList.add("pending");
   renderResult();
-  if (TAB.idx === 1) { renderOracle(); $("#circuit").classList.add("redrawing"); }
+  if (TAB.near[1]) { renderOracle(); $("#circuit").classList.add("redrawing"); }
 }
 
 let toastTimer = null;
@@ -212,12 +212,13 @@ function notifyTabs(r, isBoot) {
   if (isBoot) { seenCircuit = r.circuit?.keys.dark ?? null; return; }
   bumpBadge(2);
   const id = r.circuit?.keys.dark;
+  if (TAB.idx === 1 && id) seenCircuit = id;      // it is drawn right in front of the user
   if (!id || id === seenCircuit || TAB.idx === 1) return;
   getCircuit(r.circuit.keys[theme()]).then(() => {
     if (lastFinal !== r || TAB.idx === 1 || id === notifiedCircuit || id === seenCircuit) return;
     notifiedCircuit = id;
     bumpBadge(1);
-    toast("New circuit ready, check the Circuit tab", { label: "Open", run: () => TAB.select(1) });
+    toast("New circuit ready, check the Circuit section", { label: "Open", run: () => TAB.select(1) });
   }).catch(() => {});
 }
 

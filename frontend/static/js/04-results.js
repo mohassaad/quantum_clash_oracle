@@ -33,19 +33,19 @@ function renderGuide() {
   g.hidden = !html;
 }
 
-// Circuit and Analysis are rendered only when their tab is open (and prefetched once after the first solve)
+// Circuit and Analysis are drawn only when their section is near the viewport (and prefetched once
+// after the first solve); drawings and charts are cached, so coming back is instant
 function renderTab(i) {
-  clearBadge(i);
   if (!R) return;
   if (i === 1) {
     renderOracle();
-    if (!R.pending) { showCircuit(); loadCircStats(); seenCircuit = R.circuit?.keys.dark ?? null; }
+    if (!R.pending) { showCircuit(); loadCircStats(); }
   }
   if (i === 2 && !R.pending) { renderCounts(); showCurve(); showResults(); }
 }
 
 function prefetch() {
-  if (!LAZY.results) fetch("/api/results").then((r) => r.json()).then((d) => { LAZY.results = d; if (TAB.idx === 2) showResults(); }).catch(() => {});
+  if (!LAZY.results) fetch("/api/results").then((r) => r.json()).then((d) => { LAZY.results = d; if (TAB.near[2]) showResults(); }).catch(() => {});
   if (lastFinal) {
     getCurve(lastFinal).catch(() => {});
     if (lastFinal.circuit) getCircuit(lastFinal.circuit.keys[theme()]).catch(() => {});
