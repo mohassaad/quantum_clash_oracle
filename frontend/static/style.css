@@ -672,13 +672,7 @@ html[data-theme=dark]{--field-o:.078}
    Review fixes: setup lives on the Timetable tab, a roomier grid, the "what next?" guide,
    a fuller Circuit tab, and a labelled sidebar minimize / maximize control.
    ====================================================================== */
-/* the Timetable tab scrolls like the others now: the grid gets room, the setup sits below it */
-@media (min-width:900px) and (min-height:560px){
-  #panel-timetable{height:auto;overflow:visible}
-  #panel-timetable>.wrap{height:auto}
-  #timetable .tt-grid{overflow:visible}
-}
-.week td{height:62px;padding:5px 7px}
+/* (setup now opens in a drawer, so the Timetable tab fits one screen again; see the end of this file) */
 .class{white-space:normal;overflow:visible;text-overflow:clip;margin-bottom:5px}
 .class i{display:block;margin-left:0}
 .memory{margin:-2px 0 12px}
@@ -800,3 +794,28 @@ svg.threads-fx path.snap{stroke:var(--mute);stroke-dasharray:.04 .03;stroke-widt
 .drawer.setup{width:min(460px,94vw)}
 .drawer .setupgrid{grid-template-columns:1fr;margin-top:0}
 .drawer .setupgrid .block:first-of-type{border-top:0}
+
+/* ======================================================================
+   Timetable on one screen (1366x768 and up), threads included: compact tiles (name and qubit
+   value on one line, the room below, the share bar and its number on one line), thin empty rows.
+   ====================================================================== */
+@media (min-width:900px) and (min-height:560px){
+  /* a very large custom problem scrolls inside the grid; the page itself never scrolls */
+  #timetable .tt-grid{overflow:auto}
+}
+.week td{height:auto;padding:4px 6px}
+.week td[data-cell]{height:30px}
+.class.tile{padding:4px 8px 5px 9px;margin:0 0 4px}
+.class.tile b{font-size:12.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:30px}
+.class.tile i{font-size:11px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.class.tile .tket{top:4px;font-size:11px}
+.class.tile .pbar{display:inline-block;vertical-align:middle;width:calc(100% - 40px);margin:4px 0 0}
+.class.tile .pnum{display:inline-block;vertical-align:middle;width:36px;margin:4px 0 0 4px;text-align:right;font-size:10.5px}
+.optmark{margin-bottom:2px}
+.class.tile{line-height:1.2}
+.class.tile .pbar,.class.tile .pnum{line-height:1;margin-top:3px}
+/* the dashed copies shown during Grover's rounds are slim (name only), so the stages never push the grid off screen */
+.class.tile.ghost{padding:2px 8px 3px 9px}
+.class.tile.ghost i,.class.tile.ghost .pbar,.class.tile.ghost .pnum{display:none}
+.ttbar .ttkey{margin:0 0 0 auto;font-size:12.5px;color:var(--mute);text-decoration:underline dotted;text-underline-offset:3px;cursor:help}
+.ttbar .ttkey:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
