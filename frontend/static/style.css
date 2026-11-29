@@ -819,3 +819,16 @@ svg.threads-fx path.snap{stroke:var(--mute);stroke-dasharray:.04 .03;stroke-widt
 .class.tile.ghost i,.class.tile.ghost .pbar,.class.tile.ghost .pnum{display:none}
 .ttbar .ttkey{margin:0 0 0 auto;font-size:12.5px;color:var(--mute);text-decoration:underline dotted;text-underline-offset:3px;cursor:help}
 .ttbar .ttkey:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* "Background on/off" in the sidebar footer */
+html[data-bg=off] #bgField{display:none}
+.tb-bg{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer}
+.tb-bg input{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:34px;height:18px;margin:0 2px 0 0;border-radius:999px;
+  background:var(--line);box-shadow:inset 0 0 0 1px var(--line2);cursor:pointer}
+.tb-bg input::before{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--paper);
+  box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform 160ms var(--ease)}
+.tb-bg input:checked{background:var(--accent);box-shadow:none}
+.tb-bg input:checked::before{transform:translateX(16px)}
+.tb-bg input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+html[data-side=rail] .tb-bg{justify-content:center}
+@media (prefers-reduced-motion:reduce){.tb-bg input::before{transition:none}}

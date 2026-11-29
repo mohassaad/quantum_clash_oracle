@@ -76,7 +76,9 @@
     ctx.globalAlpha = 1;
   }
 
-  const shouldRun = () => !document.hidden && !reduce.matches && (!viewer || viewer.hidden);
+  const BG_KEY = "tco.bg";
+  const isOff = () => document.documentElement.getAttribute("data-bg") === "off";
+  const shouldRun = () => !isOff() && !document.hidden && !reduce.matches && (!viewer || viewer.hidden);
 
   // ~30 fps: a timer wakes the page 30 times a second (an idle 60 Hz rAF loop would wake it 60 times),
   // and each wake-up draws inside a requestAnimationFrame so it stays in step with the screen
@@ -95,12 +97,24 @@
     else {
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
       if (timer) { clearTimeout(timer); timer = 0; }
-      if (reduce.matches) draw(0);                     // a calm, static frame
+      if (reduce.matches && !isOff()) draw(0);         // a calm, static frame
     }
   }
 
+  // "Background on/off" in the sidebar footer, remembered in this browser
+  const toggle = document.getElementById("bgToggle");
+  if (toggle) {
+    toggle.checked = !isOff();
+    toggle.addEventListener("change", () => {
+      if (toggle.checked) document.documentElement.removeAttribute("data-bg");
+      else document.documentElement.setAttribute("data-bg", "off");
+      try { localStorage.setItem(BG_KEY, toggle.checked ? "on" : "off"); } catch (e) { /* not remembered */ }
+      update();
+    });
+  }
+
   build();
-  draw(reduce.matches ? 0 : performance.now());
+  if (!isOff()) draw(reduce.matches ? 0 : performance.now());
   update();
 
   // window resize, or the desktop sidebar collapsing/expanding (the canvas width changes)
