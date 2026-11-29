@@ -449,9 +449,9 @@ function renderCourses() {
 // compact chips: drag handle, colour edge, short name, edit
 function renderChips() {
   $("#courses").innerHTML = S.courses.map((c, i) => `
-    <div class="chip" style="--c:${color(i)}" data-ci="${i}" role="listitem">
+    <div class="chip" style="--c:${color(i)}" data-ci="${i}" role="listitem" title="Drag onto a timetable cell, or click the name and then a cell">
       <button type="button" class="handle" data-drag="${i}" aria-label="Move ${esc(short(c))}: drag to reorder or onto the timetable; arrow keys reorder"
-        title="Drag to reorder, or onto a timetable cell">${GRIP}</button>
+        title="Drag onto a timetable cell, or along the row to reorder">${GRIP}</button>
       <button type="button" class="chip-name" data-pick="${i}" aria-pressed="${PICK === c}" title="${esc(c.name)}: click, then click a timetable cell">${esc(short(c))}</button>
       <button type="button" class="chip-edit" data-edit="${i}" aria-label="Edit ${esc(short(c))}" title="Edit">${PENCIL}</button>
     </div>`).join("");

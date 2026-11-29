@@ -50,7 +50,7 @@
 <!-- ============================ TAB 1: TIMETABLE ============================ -->
 <section class="band panel" id="panel-timetable" role="tabpanel" aria-labelledby="tab-timetable" tabindex="-1">
   <div class="wrap ttview" id="ttView">
-    <div class="chipbar" title="Drag a course onto a cell, or click its name and then a cell.">
+    <div class="chipbar">
       <div id="courses" class="chips" role="list" aria-label="Courses: drag onto the timetable, or edit"></div>
       <button class="add" id="addCourse" type="button">+ Add course</button>
       <span class="hint pickhint" id="pickHint" aria-live="polite"></span>
@@ -62,7 +62,7 @@
       </div>
       <button class="link" id="reset" type="button" title="Start this timetable again from the beginning">Reset</button>
       <span class="actionbar-sep" aria-hidden="true"></span>
-      <button class="btn primary" id="runBtn" type="button" title="The simulator re-runs on its own after every edit. Press to run it now.">Run on the simulator</button>
+      <button class="btn primary" id="runBtn" type="button" title="Run the simulator now">Run on the simulator</button>
       <div class="ibm" id="ibmTimetable"></div>
     </div>
     <div class="tt-card">
@@ -163,6 +163,7 @@
 
     <section class="result" id="result" aria-labelledby="result-h">
       <h2 id="result-h">Result</h2>
+      <p class="hint">The simulator re-runs on its own after every edit; <i>Run on the simulator</i> on the Timetable tab runs it at once.</p>
       <div class="status" id="status"><span class="dot"></span><span id="statusText">Solving…</span></div>
       <div class="changes" id="changes" hidden></div>
       <div class="error" id="error" hidden></div>
