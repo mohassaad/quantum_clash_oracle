@@ -260,8 +260,8 @@ function renderTimetable() {
     const tip = [e.name, [e.room, e.lecturer, e.group].filter(Boolean).join(" · "),
       prob === null ? "" : `${share} of Grover's shots put ${e.short} in slot ${"AB"[bit]}`, ...why].filter(Boolean).join("\n");
     return `<div class="class tile${why.length ? " bad" : ""}" data-q="${e.i}" tabindex="0" style="--c:${color(e.i)}${prob === null ? "" : `;--p:${prob.toFixed(3)}`}" title="${esc(tip)}">
-      <span class="tket" aria-label="qubit value">|${bit}⟩</span><b>${esc(e.name)}</b><i>${esc([e.room, who].filter(Boolean).join(" · "))}</i>
-      ${prob === null ? "" : `<span class="pbar" aria-hidden="true"><span></span></span><span class="pnum">${share} of shots</span>`}</div>`;
+      <span class="tket" aria-label="qubit value">|${bit}⟩</span><b>${esc(e.name)}</b><i>${esc(e.room || who || "")}</i>
+      ${prob === null ? "" : `<span class="pbar" aria-hidden="true"><span></span></span><span class="pnum" title="${share} of Grover's shots put this course here">${share}</span>`}</div>`;
   };
   const cell = (d, s) => shown.filter(({ e }) => e.day === d && e.slot === s).map(card).join("");
 
@@ -276,8 +276,7 @@ function renderTimetable() {
     }
     grid += "</tr>";
   });
-  grid += `</tbody></table></div><p class="hint ttkey">Threads are the clash rules: dashed when the two courses are kept apart, red when they clash.
-    The bar on a course is the share of Grover's shots that put it in that slot. Hover or focus a course to see its rules.</p>`;
+  grid += `</tbody></table></div>`;                // how to read it: the "How to read" tooltip next to View
   let list = `<div class="ttlist">`;
   for (const d of D.days) {
     const rows = D.slots.map((s, k) => ({ s, html: cell(d, k + 1) })).filter((r) => r.html);
