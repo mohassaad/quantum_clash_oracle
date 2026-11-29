@@ -176,7 +176,7 @@ function renderIbm() {
     }
     const loading = RUN.busy === "ibm" && RUN.from === id;
     const off = !st.ok || !!RUN.busy;                    // a run is out: both run buttons wait for it
-    const label = loading ? "Sending to IBM…" : st.label || "Run on IBM quantum computer";
+    const label = loading ? st.label || "Sending to IBM…" : st.label || "Run on IBM quantum computer";   // then the job's state
     box.innerHTML = `<button type="button" class="btn ibm-btn${loading ? " loading" : ""}" data-ibm-run aria-disabled="${off}" aria-busy="${loading}"
         title="${esc(st.why)}" aria-describedby="${id}-why">${esc(label)}</button><span class="sr" id="${id}-why">${esc(st.why)}</span>`
       + (st.hint && !loading ? `<span class="ibm-hint" aria-hidden="true">${esc(st.hint)}</span>` : "") + state;
@@ -202,6 +202,7 @@ async function runHardware(from) {
   if (!a.available || !ibmState().ok || RUN.busy) { renderIbm(); return; }
   RUN.busy = "ibm"; RUN.from = from || "ibmTimetable";
   renderRunButtons();
+  loaderShow();
   try {
     // the chip's counts are compared with the simulator's for the same setup: run the simulator first if edited
     if (outdated() && !(await simulate())) return;
@@ -212,24 +213,38 @@ async function runHardware(from) {
       if (job.status === "unavailable") { HWA = { ...a, available: false, message: job.message }; toast("Real hardware is not set up on this server"); return; }
       hwJob = { ...job, sim, n: r.courses.length };
       toast("Sending the job to IBM Quantum…");
+      const end = hwJobEnd();
       pollHw();
+      await end;                                   // the run lasts until the job is done or has failed
+      renderHwJob();
     } catch (e) {
       hwJob = { status: "error", message: e.message, sim };
       toast(esc(e.message));
     }
     renderHwJob();
   } finally {
+    loaderHide();                                  // done, failed or refused: the overlay always goes
     RUN.busy = null; RUN.from = null;
     renderRunButtons();
   }
 }
 
+// resolves when the current hardware job is done or has failed (pollHw settles it); at once if no
+// job is running (refused, busy elsewhere, or already finished)
+const HW_END = [];
+function hwJobEnd() {
+  if (!hwJob?.id || !["connecting", "queued", "running"].includes(hwJob.status)) return Promise.resolve();
+  return new Promise((resolve) => HW_END.push(resolve));
+}
+function hwSettle() { HW_END.splice(0).forEach((f) => f()); }
+
 function pollHw() {
   clearTimeout(hwTimer);
-  if (!hwJob || ["done", "error"].includes(hwJob.status)) return;
+  if (!hwJob || !["connecting", "queued", "running"].includes(hwJob.status)) { hwSettle(); return; }
   hwTimer = setTimeout(async () => {
     try {
-      const j = await (await fetch(`/api/hardware/job/${hwJob.id}`)).json();
+      const res = await fetch(`/api/hardware/job/${hwJob.id}`);
+      const j = res.ok ? await res.json() : { status: "error", message: `The server lost this job (${res.status})` };
       const before = hwJob.status;
       hwJob = { ...hwJob, ...j };
       if (j.status !== before) { toastForJob(hwJob); if (j.status === "done") bumpBadge(2); }

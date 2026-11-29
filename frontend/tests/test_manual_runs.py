@@ -53,7 +53,8 @@ def test_edit_handlers_never_call_a_run():
     """Every edit goes through edited(); only Run, New shots and the first load start a run."""
     src = {f: open(os.path.join(JS, f), encoding="utf-8").read() for f in sorted(os.listdir(JS))}
     allj = "\n".join(src.values())
-    assert "solve(" not in allj.replace("runSolve(", "").replace("/api/solve", "")
+    import re
+    assert not re.search(r"(?<![\w.])solve\(", allj)        # the old auto-run entry point is gone
     runs = [line.strip() for line in allj.splitlines() if "runSim(" in line and "function runSim" not in line]
     assert len(runs) == 3, runs        # the Run button, New shots, and the first load without a precomputed result
     edited = sum(s.count("edited(") for s in src.values())
@@ -94,4 +95,19 @@ def test_edits_do_not_trigger_a_run_in_the_browser():
     assert report["edits"] and all(n == 0 for n in report["edits"].values()), report["edits"]
     assert report["outdatedShown"] is True
     assert report["run"] == 1 and report["outdatedAfterRun"] is False
+    assert report["loaderDuringRun"] is True and report["loaderAfterRun"] is False
+    assert report["loaderAfterError"] is False                   # a failed run always hides the overlay
     assert report["errors"] == []
+
+
+def test_running_overlay_is_in_the_page_once_with_seven_letters(client):
+    import re
+    html = client.get("/").get_data(as_text=True)
+    assert html.count('id="lga-loader-overlay"') == 1
+    letters = re.findall(r'<span class="loader-letter">(.)</span>', html)
+    assert "".join(letters) == "Running"
+    css = open(os.path.join(HERE, "..", "static", "style.css"), encoding="utf-8").read()
+    assert "#lga-loader-overlay.show { display: flex; }" in css and "0.731s" in css and "nth-child(8)" not in css
+    assert "Poppins" not in css and "Poppins" not in html                     # our own display font, no new font request
+    js = open(os.path.join(JS, "02-solve.js"), encoding="utf-8").read() + open(os.path.join(JS, "05-circuit.js"), encoding="utf-8").read()
+    assert js.count("loaderShow()") == 2 and "finally { loaderHide();" in js and "loaderHide();   " in js

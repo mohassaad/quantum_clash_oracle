@@ -61,7 +61,9 @@ leaves room at the bottom so nothing is covered.
   editing, removing, dragging or reordering a course, and changing rules, slots, preferences or
   settings never starts one. The last result stays on screen, faded, with an *Edited, press Run* tag
   on the answer and above the timetable until the next run finishes (undoing the edits clears it).
-  While a run is out, the button pressed shows a small spinner and both buttons wait. The page runs
+  While a run is out, the button pressed shows a small spinner, both buttons wait, and a *Running*
+  overlay covers the page (shown at once, hidden from the run's own promise when it finishes or
+  fails; for IBM it stays until the job is done or has failed; a still word with reduced motion). The page runs
   the simulator once by itself, on the first load, when the example is not already embedded.
 - Above the grid: *New shots* (run the simulator again with new random shots) and *Replay* (play
   Grover's rounds on the timetable again).
