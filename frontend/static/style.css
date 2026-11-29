@@ -828,3 +828,14 @@ html[data-theme=dark]{--side-bg:color-mix(in srgb,var(--bg) 93%,#8fb2ff)}
   .head{border-bottom:0}
   .tb-rowbadge,html[data-side=rail] .tb-rowbadge{box-shadow:0 0 0 2px var(--side-bg)}
 }
+/* selected sidebar tab: no background; a bold label and a stronger, accent-coloured, filled icon.
+   Unselected: regular labels, dimmer icons. Hover: a very faint wash. (Desktop sidebar and rail.) */
+@media (min-width:900px){
+  .tb-tab,.tb-tab.under{font-weight:400;color:var(--mute)}
+  .tb-tab svg{opacity:.6}
+  .tb-tab:hover{background:color-mix(in srgb,var(--ink) 4%,transparent);color:var(--ink)}
+  .tb-tab:hover svg{opacity:.9}
+  .tb-tab[aria-selected=true],.tb-tab[aria-selected=true]:hover{background:none;font-weight:700;color:var(--ink)}
+  .tb-tab[aria-selected=true]:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+  .tb-tab[aria-selected=true] svg{opacity:1;color:var(--accent);stroke-width:2.2;fill:color-mix(in srgb,var(--accent) 24%,transparent)}
+}
