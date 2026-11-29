@@ -132,9 +132,10 @@ function renderRulePickers() {
 }
 
 function renderRules() {
-  if (!R) return;
+  const d = draft();                         // the current setup, not the last result
+  if (!d) return;
   const names = S.courses.map(short);
-  $("#rules").innerHTML = R.rules.length ? R.rules.map((r) => {
+  $("#rules").innerHTML = d.rules.length ? d.rules.map((r) => {
     const [a, b] = r.pair;
     const label = `${esc(names[a] ?? "?")} ≠ ${esc(names[b] ?? "?")}`;
     return `<button type="button" class="rule ${r.on ? "on" : "off"}" data-rule="${key(r.pair)}" data-src="${r.source}"
@@ -145,18 +146,19 @@ function renderRules() {
 }
 
 function renderOracle() {
-  if (!R) return;
-  const names = S.courses.map(short), n = R.courses.length;
+  const D2 = draft();                        // the current setup: its qubits follow edits before any run
+  if (!D2) return;
+  const names = S.courses.map(short), n = D2.courses.length;
   let q = n;
-  const rows = R.rules.map((r) => {
+  const rows = D2.rules.map((r) => {
     const [a, b] = r.pair;
     const qn = r.on ? `q${q++}` : "off";
     return `<button type="button" class="rule oracle-q ${r.on ? "on" : "off"}" data-rule="${key(r.pair)}" data-src="${r.source}" aria-pressed="${r.on}">
       <span class="q">${qn}</span><span><b>${esc(names[a] ?? "?")} ≠ ${esc(names[b] ?? "?")}</b> <small>${esc(r.reasons.join(", "))}${r.source === "custom" ? " · click to delete" : ""}</small></span></button>`;
   }).join("");
-  const prefs = R.courses.map((c, i) => (c.prefer_slot ? `<b>${esc(names[i] ?? c.short)}</b> prefers slot ${c.prefer_slot}` : "")).filter(Boolean);
-  const opt = (b) => (R.options[b] ? `${R.options[b][0]} S${R.options[b][1]}` : b ? "B" : "A");
-  const wires = R.courses.map((c, i) => `<div class="wire" style="--c:${color(i)}"><span class="q">q${i}</span>
+  const prefs = D2.courses.map((c, i) => (c.prefer_slot ? `<b>${esc(names[i] ?? c.short)}</b> prefers slot ${c.prefer_slot}` : "")).filter(Boolean);
+  const opt = (b) => (D2.options[b] ? `${D2.options[b][0]} S${D2.options[b][1]}` : b ? "B" : "A");
+  const wires = D2.courses.map((c, i) => `<div class="wire" style="--c:${color(i)}"><span class="q">q${i}</span>
       <span><b>${esc(names[i] ?? c.short)}</b> <small>${esc(c.name)} · 0 = ${opt(0)}, 1 = ${opt(1)}${c.prefer_slot ? ` · prefers slot ${c.prefer_slot}` : ""}</small></span></div>`).join("");
   $("#oracle").innerHTML = `<h4 class="wire-h">Course qubits</h4><div class="wires">${wires}</div>`
     + `<h4 class="wire-h">Checker qubits (clash rules)</h4>`
@@ -170,7 +172,7 @@ function removeCourse(i) {
   S.disabled = remap(S.disabled);
   S.extra = remap(S.extra);
   renderCourses();
-  solve("Removed a course");
+  edited("Removed a course");
 }
 
 // ---------------------------------------------------------------- moving courses (reorder, drop on the timetable)
@@ -192,7 +194,7 @@ function setCandidate(bit, day, slot) {
   S.options[bit] = [day, slot];
   for (const b of [0, 1]) $("#opt" + b).value = S.options[b].join("|");
   renderCourses();
-  solve(`${slotName(S.options[bit])} is now Slot ${"AB"[bit]}`);
+  edited(`${slotName(S.options[bit])} is now Slot ${"AB"[bit]}`);
 }
 
 const DRAG = { on: false };
@@ -255,7 +257,7 @@ function dragEnd(ev, cancel = false) {
     let to = target.i + (target.after ? 1 : 0);
     if (i < to) to -= 1;
     const name = short(S.courses[i]);
-    if (moveCourse(i, to)) { renderCourses(); solve(`Moved ${name} to position ${to + 1}`); }
+    if (moveCourse(i, to)) { renderCourses(); edited(`Moved ${name} to position ${to + 1}`); }
   } else {
     const [day, slot] = target.cell.dataset.cell.split("|");
     askSlot(target.cell, day, +slot, S.courses[i]);

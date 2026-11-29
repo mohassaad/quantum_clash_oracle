@@ -49,6 +49,7 @@
       <span class="sr">Grover's answer</span>
       <div class="bits" id="bits">····</div>
       <div class="pill" id="pill">Loading…</div>
+      <span class="outdated-tag" id="ansOutdated" hidden>Edited, press Run</span>
     </div>
     <button type="button" class="qswitch" id="themeToggle" role="switch" aria-checked="false" aria-label="Dark theme"
       title="Theme: light |0⟩ or dark |1⟩. Click, press Space, or drag the qubit.">
@@ -75,14 +76,26 @@
       <button class="btn setupbtn" id="setupBtn" type="button" aria-haspopup="dialog" aria-controls="drawer" title="The two slots, the clash rules and the Grover settings">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></svg>Setup</button>
       <span class="actionbar-sep" aria-hidden="true"></span>
-      <button class="btn" id="resample" type="button" title="Every edit re-runs Grover on the simulator by itself. New shots runs it again with new random shots (same problem).">New shots</button>
-      <button class="btn" id="replay" type="button" title="Play Grover's rounds and the measurement again on the timetable (same result)">Replay</button>
+      <!-- runs are manual: edits never start one -->
+      <button class="btn primary runbtn" id="runSim" type="button">Run on simulator</button>
       <div class="ibm" id="ibmTimetable"></div>
+    </div>
+    <div class="hwnote-row">
+      <p class="hwest" id="hwNote" aria-live="polite" hidden></p>
+      <div class="hwwhy" id="hwWhy" role="dialog" aria-label="Why the real chip gets noisy" tabindex="-1" hidden>
+        Today's quantum chips are noisy. Every gate adds a small error, and the errors add up as the circuit gets deeper.
+        More courses means more qubits and more gates, so the real chip's answer gets weaker. The simulator is unaffected.
+        Fixing this needs quantum error correction, which today's hardware is too small to run. Error mitigation can reduce
+        but not remove it.
+      </div>
     </div>
     <div class="guide" id="ttGuide" hidden></div>
     <div class="tt-card">
       <div class="ttbar">
         <div class="plans" id="plans"></div>
+        <span class="outdated-tag" id="ttOutdated" hidden>Edited, press Run</span>
+        <button class="btn" id="resample" type="button" title="Run Grover again on the simulator with new random shots">New shots</button>
+        <button class="btn" id="replay" type="button" title="Play Grover's rounds and the measurement again on the timetable (same result)">Replay</button>
         <span class="ttkey" tabindex="0" role="note" title="Threads are the clash rules: dashed when the two courses are kept apart, red when they clash. The bar on a course is the share of Grover's shots that put it in that slot. Hover or focus a course to see its rules.">How to read</span>
         <label class="field inline view"><span>View</span><select id="view"></select></label>
       </div>
@@ -138,7 +151,7 @@
   <div class="wrap">
     <section class="result" id="result" aria-labelledby="result-h">
       <h2 id="result-h">Result</h2>
-      <p class="hint">The simulator re-runs on its own after every edit; <i>New shots</i> in the Timetable section runs it again with new random shots.</p>
+      <p class="hint">The simulator runs when you press <i>Run on simulator</i> in the Timetable section; <i>New shots</i> runs it again with new random shots.</p>
       <div class="status" id="status"><span class="dot"></span><span id="statusText">Solving…</span></div>
       <div class="changes" id="changes" hidden></div>
       <div class="error" id="error" hidden></div>

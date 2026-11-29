@@ -880,3 +880,48 @@ html[data-theme=dark]{--side-bg:color-mix(in srgb,var(--bg) 93%,#8fb2ff)}
 @media (min-width:900px){
   #panel-circuit,#panel-analysis{min-height:100dvh}
 }
+
+/* ======================================================================
+   Manual runs: "Run on simulator" next to the IBM button; after an edit the last result stays,
+   faded, with an "Edited, press Run" tag on the answer and the timetable until the next run.
+   ====================================================================== */
+.outdated-tag{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;white-space:nowrap;
+  font:600 11.5px/1.5 var(--sans);color:var(--warn-ink);background:var(--warn-soft);border:1px solid var(--warn-line)}
+.outdated-tag::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+:root{--warn-ink:#8a5a00;--warn-soft:#fff3d6;--warn-line:#ecc777}
+html[data-theme=dark]{--warn-ink:#ffd166;--warn-soft:rgba(255,209,102,.12);--warn-line:rgba(255,209,102,.45)}
+#answer{position:relative}
+#answer .outdated-tag{margin-left:10px;align-self:center}
+#answer.outdated .digits,#answer.outdated .pill{opacity:.45}
+.ttview.outdated .tt-card #timetable,.ttview.outdated .tt-card .plans{opacity:.45;transition:opacity .15s linear}
+.ttbar .outdated-tag{order:0}
+@media (min-width:900px){#ttView .actionbar{margin-bottom:6px}#ttView .ttbar{margin-bottom:5px}}
+.ttbar #resample,.ttbar #replay{min-height:32px;padding:4px 13px}
+/* the Run buttons: a quick, light loading state on the one pressed; both wait while a run is out */
+.runbtn{font-weight:600}
+.btn.loading{position:relative;padding-left:30px !important;cursor:progress}
+.btn.loading::before{content:"";position:absolute;left:11px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;
+  border:2px solid currentColor;border-right-color:transparent;animation:btn-spin .6s linear infinite}
+@keyframes btn-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.btn.loading::before{animation:none;border-right-color:currentColor;opacity:.6}}
+.btn.primary.loading:disabled{background:var(--ink);border-color:var(--ink);color:var(--paper);opacity:.85}
+.btn.ibm-btn.loading[aria-disabled=true]{background:var(--paper);border-color:var(--ink);color:var(--ink)}
+
+/* real-chip reliability next to the IBM button: a small status chip, the numbers, a "Why?" popover */
+.hwnote-row{position:relative;margin:-3px 0 5px}
+.hwest{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin:0;font-size:12.5px;line-height:1.3;color:var(--mute)}
+.hwest b{color:var(--ink2);font-weight:600}
+.hwest i{font-style:normal;color:var(--faint)}
+html[data-theme=dark] .hwest i{color:var(--mute)}
+.hwn-chip{display:inline-flex;align-items:center;gap:5px;padding:1px 9px;border-radius:999px;font:600 11.5px/1.4 var(--sans);white-space:nowrap;border:1px solid}
+.hwn-chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.hwn-chip.good{color:var(--ok-ink);background:var(--ok-soft);border-color:var(--ok-line)}
+.hwn-chip.noisy{color:var(--warn-ink);background:var(--warn-soft);border-color:var(--warn-line)}
+.hwn-chip.noise{color:var(--bad-ink);background:var(--bad-soft);border-color:var(--bad-line)}
+:root{--ok-ink:#17643a;--ok-soft:#e3f4e9;--ok-line:#9fd3b3;--bad-ink:#a3192b;--bad-line:#eba3ad}
+html[data-theme=dark]{--ok-ink:#3cf5a6;--ok-soft:rgba(60,245,166,.10);--ok-line:rgba(60,245,166,.45);--bad-ink:#ff8aa0;--bad-line:rgba(255,92,122,.5)}
+.hwn-why{font-size:12.5px;padding:0}
+.hwwhy{position:absolute;z-index:30;left:0;top:calc(100% + 6px);max-width:440px;padding:12px 14px;border-radius:10px;
+  background:var(--paper);border:1px solid var(--line2);box-shadow:0 10px 30px -12px rgb(0 0 0/.35);font-size:13px;line-height:1.5;color:var(--ink2)}
+.hwwhy:focus{outline:none}
+.hwwhy:focus-visible{outline:2px solid var(--ink);outline-offset:2px}

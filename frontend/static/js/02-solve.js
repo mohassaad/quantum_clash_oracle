@@ -1,4 +1,4 @@
-// Timetable Clash Oracle -- helpers, solving, the optimistic preview and section badges.
+// Timetable Clash Oracle -- helpers, manual runs (edits mark the result outdated), the current setup and section badges.
 // One of the page's scripts in static/js/, loaded in order (01 .. 07) as deferred classic
 // scripts that share one scope. All solving happens on the server (/api/solve -> backend/ Qiskit).
 
@@ -6,8 +6,11 @@
 const short = (c) => (c.short || "").trim() || (c.name || "").split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 6).toUpperCase() || "?";
 // each course keeps its colour when cards are reordered
 const color = (i) => `var(--k${(S.courses[i]?.col ?? i) % 6})`;      // theme-aware course colour
+// the result's courses keep the colours they had when it was run, whatever was edited since
+const rcol = (i) => (R?._cols?.[i] ?? S.courses[i]?.col ?? i) % 6;
+const rcolor = (i) => `var(--k${rcol(i)})`;
 // timetable tiles: a solid fill in the course's colour and the text colour that reads on it (4.5:1 or more)
-const tileVars = (i) => { const k = (S.courses[i]?.col ?? i) % 6; return `--tf:var(--t${k});--tx:var(--x${k})`; };
+const tileVars = (i) => { const k = rcol(i); return `--tf:var(--t${k});--tx:var(--x${k})`; };
 const freeColour = () => { const used = new Set(S.courses.map((c) => c.col)); let k = 0; while (used.has(k)) k++; return k; };
 const slotName = (o) => `${o[0]} · Slot ${o[1]}`;
 const nPrefs = (r) => r.prefs.length + (r.prefs_b || []).length;
@@ -36,22 +39,56 @@ async function post(url, body) {
 }
 
 // ---------------------------------------------------------------- solving
-// Every edit: show the change at once (optimistic preview computed here: rules, valid plans,
-// the classical timetable), then ask the server for Grover's result 250 ms after the last edit.
-function solve(note) {
-  if (note) editNote = note;
-  clearTimeout(timer);
-  S.shown = null;
-  const k = JSON.stringify(payload());
-  const hit = CACHE.get(k);
-  if (hit) {                                     // this exact problem was solved before: instant
-    ++reqId; ctl?.abort();
-    applyResult(structuredClone(hit), null);     // a copy: edits to the current result never reach the cache
-    return;
-  }
-  preview();
-  setStatus("busy", "Updating…");
-  timer = setTimeout(runSolve, 250);
+// Runs are manual: an edit never starts one. It changes the setup (S) at once (chips, rules, the
+// IBM limits and the reliability estimate follow), while the last result stays on screen, marked
+// "Edited, press Run", until the next run. "Run on simulator" asks the server for Grover's result.
+const runKey = () => JSON.stringify(payload());
+const outdated = () => !!R && R._k !== runKey();            // the result shown was run for another setup
+const RUN = { busy: null, from: null };                      // "sim" | "ibm" while a run request is out
+
+function edited(note) {
+  if (note) EDITS.push(note);
+  renderRules();                                             // the current setup's rules (and the oracle)
+  markOutdated();
+  renderRunButtons();
+  scheduleEstimate();
+}
+
+// "Run on simulator": the cache answers at once for a problem seen before
+async function simulate() {
+  const k = runKey(), hit = CACHE.get(k);
+  if (hit) { applyResult(structuredClone(hit), null); return true; }   // a copy: the cache keeps its own
+  setStatus("busy", "Running on the simulator…");
+  return runSolve();
+}
+
+async function runSim(note) {
+  if (RUN.busy || !setupCheck().ok) return false;
+  if (note) EDITS.push(note);
+  RUN.busy = "sim"; RUN.from = "runSim";
+  renderRunButtons();
+  try { return await simulate(); }
+  finally { RUN.busy = null; RUN.from = null; renderRunButtons(); }
+}
+
+// can this setup be run at all? (the server checks again)
+function setupCheck() {
+  const n = S.courses.length;
+  if (n < D.limits.min_courses || n > D.limits.max_courses) return { ok: false, why: `Use between ${D.limits.min_courses} and ${D.limits.max_courses} courses.` };
+  const shorts = S.courses.map((c) => lc(short(c)));
+  if (new Set(shorts).size !== shorts.length) return { ok: false, why: "Two courses have the same short name: give each one its own." };
+  const q = n + localRules().filter((r) => r.on).length;
+  if (q > D.limits.max_qubits) return { ok: false, why: `${q} qubits: the simulator is limited to ${D.limits.max_qubits}. Remove some rules or courses.` };
+  return { ok: true, why: `Run Grover for this setup on the simulator (${q} qubits, ${S.shots} shots)` };
+}
+
+// the last result stays visible after an edit, marked as outdated on the answer and the timetable
+function markOutdated() {
+  const out = outdated();
+  for (const el of [$("#answer"), $("#ttView")]) el.classList.toggle("outdated", out);
+  $("#ansOutdated").hidden = !out;
+  $("#ttOutdated").hidden = !out;
+  if (out) setStatus("", "Edited: this result is for the setup before your edits. Press Run on simulator to update it.");
 }
 
 // pending (Grover still running) or stale (error): shown on the timetable and in Analysis
@@ -86,8 +123,9 @@ async function runSolve() {
     data._k = k;
     cacheSet(k, data);
     applyResult(data, performance.now() - t0);
+    return true;
   } catch (e) {
-    if (e.name === "AbortError" || id !== reqId) return;
+    if (e.name === "AbortError" || id !== reqId) return false;
     $("#error").hidden = false;
     $("#error").textContent = e.message;
     viewState("stale");
@@ -95,10 +133,16 @@ async function runSolve() {
     $("#pill").style.setProperty("--p", "var(--bad)");
     $("#answer").classList.remove("pending");
     setStatus("err", "Not updated: fix the problem shown below");
+    return false;
   }
 }
 
 function applyResult(data, ms) {
+  // the setup this result was run for: colours and course objects (edits after the run don't move them)
+  data._cols = S.courses.map((c, i) => c.col ?? i);
+  data._src = [...S.courses];
+  editNote = EDITS.length > 2 ? `${EDITS.length} edits, the last: ${EDITS.at(-1)}` : EDITS.join("; ");
+  EDITS.length = 0;
   prevR = lastFinal; R = data; lastFinal = data;
   $("#error").hidden = true;
   viewState(null);
@@ -109,6 +153,7 @@ function applyResult(data, ms) {
   setStatus("ok", `Up to date · ${R.courses.length} courses · ${on} rule${on === 1 ? "" : "s"} · ${nPrefs(R)} preference${nPrefs(R) === 1 ? "" : "s"} · ${R.qubits} qubits · `
     + (ms === null ? "instant (seen before)" : ms === 0 ? "precomputed" : `${(ms / 1000).toFixed(2)} s`));
   renderRunStep();
+  markOutdated();                                // an edit made while the run was out keeps the label
   for (const i of [1, 2]) if (TAB.near[i]) renderTab(i);   // sections near the viewport follow; the others draw when they get near
   notifyTabs(R, ms === 0);
   if (firstFinal) {
@@ -118,7 +163,7 @@ function applyResult(data, ms) {
   }
 }
 
-// ---------------------------------------------------------------- optimistic preview (no server)
+// ---------------------------------------------------------------- the current setup, computed here (no server)
 const RES = [["lecturer", "same lecturer"], ["group", "same student group"], ["room", "same room"]];
 const sharedRes = (a, b) => RES.filter(([f]) => lc(a[f]) && lc(a[f]) === lc(b[f])).map(([, l]) => l);
 
@@ -130,6 +175,15 @@ function localRules() {
   for (const [k, why] of det) out.push({ pair: k.split("-").map(Number), reasons: why, source: "auto", on: !S.disabled.some((p) => key(p) === k) });
   for (const p of S.extra) if (!det.has(key(p))) out.push({ pair: [...p], reasons: ["your rule"], source: "custom", on: true });
   return out.sort((x, y) => x.pair[0] - y.pair[0] || x.pair[1] - y.pair[1]);
+}
+
+// the current setup in the shape of a result (rules, courses, slots, valid plans): the Setup drawer's
+// rules and the oracle panel show it, so they follow edits before any run
+let draftMemo = { k: null, v: null };
+function draft() {
+  const k = runKey();
+  if (draftMemo.k !== k) draftMemo = { k, v: localResult() };
+  return draftMemo.v || R;
 }
 
 function localResult() {
@@ -159,16 +213,6 @@ function localResult() {
     qubits: n + on.length, n_states: 2 ** n, classical_checks: 2 ** n, valid, counts: {}, answer: null, answer_valid: false,
     rounds: lastFinal?.rounds ?? 0, best_rounds: null, success_rate: 0, theory: 0, random_guess: valid.length / 2 ** n,
     shots: S.shots, suggestions: lastFinal?.suggestions || [], fixed, plans, curve: null, circuit: null };
-}
-
-function preview() {
-  const L = localResult();
-  if (!L) return;
-  R = L;
-  viewState("pending");
-  $("#answer").classList.add("pending");
-  renderResult();
-  if (TAB.near[1]) { renderOracle(); $("#circuit").classList.add("redrawing"); }
 }
 
 let toastTimer = null;
