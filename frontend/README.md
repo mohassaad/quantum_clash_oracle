@@ -127,14 +127,17 @@ with a note and a badge on the Analysis tab.
 
 ### Background
 
-Behind every tab a lattice of dots (qubits) is lit by two large, slow waves, one spreading in
-circles and one crossing it; dots brighten where the crests meet (interference). The whole grid
-stays visible and the crests take the accent colours (cyan and green in dark, dark green in light).
-It is one canvas (`static/field.js`), about 35 % opacity in light and 55 % in dark, ~30 fps,
-devicePixelRatio capped at 2, never clickable; it pauses when the browser tab is hidden or the
-circuit viewer is open, and is a single still frame with reduced motion.
-A *Background* switch in the sidebar footer (under the theme switch) turns it off or on; the
-choice is remembered in your browser.
+Behind every tab, electricity flows through a faint circuit board: thin right-angle traces with
+small junction dots and the odd tiny gate square (about 14 % opacity in dark, 10 % in light, fading
+toward the edges and sparse behind the main content), and 12 to 20 small light pulses travelling
+along them with short soft tails, turning corners and sometimes splitting at junctions (cyan and
+green in dark, dark greens in light). While *Replay*, *New shots* or a real IBM job runs, the pulses
+speed up and flow toward Grover's answer, then calm down.
+The board is drawn once (`static/field.js`, two canvases: a static board and a pulse layer); the
+glow is a pre-rendered sprite, with no blur. ~30 fps, devicePixelRatio capped at 2, never clickable;
+it pauses when the browser tab is hidden or the circuit viewer is open, and shows the traces only
+(no motion) with reduced motion. A *Background* switch in the sidebar footer (under the theme
+switch) turns it off or on; the choice is remembered in your browser.
 
 ### Speed
 
@@ -160,7 +163,7 @@ choice is remembered in your browser.
 | `sample_week.py` | Default data. The four courses come from `backend/rules.py`; the week, slot times and the grey "other classes" are **sample data** |
 | `templates/index.html`, `static/style.css` | The page: editorial layout (Newsreader, IBM Plex) in a light and a dark theme; the liquid-glass tab bar is the only glass |
 | `static/js/01-core.js` … `07-events.js` | The page logic, split by job and loaded in order as deferred classic scripts that share one scope: 01 state and live suggestions, 02 helpers and solving, 03 course chips and drawer, 04 result, timetable and charts, 05 Circuit tab, viewer and real-hardware runs, 06 theme, sidebar and tab bar, 07 event wiring and start-up |
-| `static/field.js` | The faint animated background (dot lattice and two interfering waves), loaded after the page logic |
+| `static/field.js` | The animated background (electricity flowing through a faint circuit board), loaded after the page logic |
 | `templates/_logo.svg` | The animated logo: three electron orbits around a timetable grid. Inlined in the page header (follows the theme) and served as `/logo.svg` (also the browser-tab icon) |
 | `tests/` | `test_frontend.py` (logic), `test_app.py` (API), `test_frontend_v2.py` (new features), `test_hardware_jobs.py` (real-hardware path with fake IBM objects) |
 

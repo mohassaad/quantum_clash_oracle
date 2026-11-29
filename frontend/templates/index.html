@@ -29,6 +29,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
+<canvas id="bgBoard" aria-hidden="true"></canvas>
 <canvas id="bgField" aria-hidden="true"></canvas>
 
 <header class="head">
@@ -292,9 +293,9 @@
   <!-- desktop sidebar only: the theme switch moves here (bottom of the sidebar) -->
   <div class="tb-foot" id="sideFoot">
     <div class="tb-theme" id="sideTheme"><span class="tb-foot-label"><b data-t="light">Light</b> / <b data-t="dark">Dark</b></span></div>
-    <label class="tb-bg" title="The animated dot background behind the page">
+    <label class="tb-bg" title="The animated circuit-board background behind the page">
       <span class="tb-foot-label">Background</span>
-      <input type="checkbox" id="bgToggle" role="switch" aria-label="Animated background" checked>
+      <input type="checkbox" id="bgToggle" role="switch" aria-label="Animated circuit background" checked>
     </label>
     <p class="tb-status" id="sideStatus" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="sideStatusText">Simulator</span></p>
     <button type="button" class="side-toggle" id="sideToggle" aria-controls="tabbar" aria-expanded="true" title="Minimize the sidebar  ( [ )">
