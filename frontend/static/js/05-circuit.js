@@ -160,19 +160,7 @@ function ibmState() {
   return { ok: true, why: `${r.qubits} qubits, ${Math.min(S.shots, a.max_shots)} shots.` };
 }
 
-// the sidebar's status line: what runs the searches, and whether IBM hardware is reachable
-function renderSideStatus() {
-  const busy = hwJob && !["done", "error"].includes(hwJob.status);
-  const [text, kind] = busy ? [`IBM job ${hwJob.status}${hwJob.backend ? ` on ${hwJob.backend}` : ""}`, "busy"]
-    : !HWA ? ["Simulator · checking IBM…", ""]
-    : HWA.available ? ["Simulator · IBM quantum available", "ok"] : ["Simulator · IBM not connected", "off"];
-  $("#sideStatusText").textContent = text;
-  $("#sideStatus").className = `tb-status ${kind}`;
-  $("#sideStatus").title = text;                     // the rail shows only the dot, so the text is a tooltip
-}
-
 function renderIbm() {
-  renderSideStatus();
   const st = ibmState(), j = hwJob;
   const state = !j ? "" : j.status === "done" && j.counts
     ? `<a href="#realChip" class="ibm-state done" data-goto-analysis>Done · ${Math.round(100 * j.success_rate)}% valid</a>`
