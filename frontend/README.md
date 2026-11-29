@@ -133,6 +133,8 @@ stays visible and the crests take the accent colours (cyan and green in dark, da
 It is one canvas (`static/field.js`), about 35 % opacity in light and 55 % in dark, ~30 fps,
 devicePixelRatio capped at 2, never clickable; it pauses when the browser tab is hidden or the
 circuit viewer is open, and is a single still frame with reduced motion.
+A *Background* switch in the sidebar footer (under the theme switch) turns it off or on; the
+choice is remembered in your browser.
 
 ### Speed
 

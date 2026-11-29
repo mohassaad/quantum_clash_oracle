@@ -16,6 +16,8 @@
   try { s = localStorage.getItem("tco.sidebar"); } catch (e) {}
   if (s !== "full" && s !== "rail") s = innerWidth >= 1366 ? "full" : "rail";
   document.documentElement.setAttribute("data-side", s);
+  /* the animated background: on unless switched off before */
+  try { if (localStorage.getItem("tco.bg") === "off") document.documentElement.setAttribute("data-bg", "off"); } catch (e) {}
 })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -290,6 +292,10 @@
   <!-- desktop sidebar only: the theme switch moves here (bottom of the sidebar) -->
   <div class="tb-foot" id="sideFoot">
     <div class="tb-theme" id="sideTheme"><span class="tb-foot-label"><b data-t="light">Light</b> / <b data-t="dark">Dark</b></span></div>
+    <label class="tb-bg" title="The animated dot background behind the page">
+      <span class="tb-foot-label">Background</span>
+      <input type="checkbox" id="bgToggle" role="switch" aria-label="Animated background" checked>
+    </label>
     <p class="tb-status" id="sideStatus" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="sideStatusText">Simulator</span></p>
     <button type="button" class="side-toggle" id="sideToggle" aria-controls="tabbar" aria-expanded="true" title="Minimize the sidebar  ( [ )">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5L9 12l5.5 5.5"/><path d="M19.5 4.5v15"/></svg>
