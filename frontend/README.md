@@ -127,11 +127,12 @@ with a note and a badge on the Analysis tab.
 
 ### Background
 
-Behind every tab a faint lattice of dots (qubits) is lit by two slow waves, one spreading in circles
-and one crossing it; dots brighten where the crests meet (interference). It is one canvas
-(`static/field.js`) under 8 % opacity, ~30 fps, devicePixelRatio capped at 2, never clickable, and it
-pauses when the browser tab is hidden or the circuit viewer is open. With reduced motion it is a
-single still frame.
+Behind every tab a lattice of dots (qubits) is lit by two large, slow waves, one spreading in
+circles and one crossing it; dots brighten where the crests meet (interference). The whole grid
+stays visible and the crests take the accent colours (cyan and green in dark, dark green in light).
+It is one canvas (`static/field.js`), about 35 % opacity in light and 55 % in dark, ~30 fps,
+devicePixelRatio capped at 2, never clickable; it pauses when the browser tab is hidden or the
+circuit viewer is open, and is a single still frame with reduced motion.
 
 ### Speed
 

@@ -651,9 +651,9 @@ table.week{height:auto}
 .ttbar .switcher select{max-width:190px}
 
 /* background field: dots and two interfering waves (static/field.js). Behind everything,
-   never clickable, under 8 % opacity, no glow or blur; fixed, so it cannot scroll or shift layout */
-:root{--field-o:.07}
-html[data-theme=dark]{--field-o:.078}
+   never clickable, opacity per theme, no glow or blur; fixed, so it cannot scroll or shift layout */
+:root{--field-o:.35}
+html[data-theme=dark]{--field-o:.55}
 #bgField{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:var(--field-o)}
 @media (min-width:900px){#bgField{left:var(--side-w);width:calc(100% - var(--side-w))}}
 /* the logo/title and the theme switch are moved into the sidebar by the script at start-up:
