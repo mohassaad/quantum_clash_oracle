@@ -47,6 +47,22 @@ const { chromium } = require("playwright");
   await page.waitForFunction(() => !document.getElementById("runSim").disabled && !outdated(), null, { timeout: 30000 });
   report.run = solves - before;
   report.outdatedAfterRun = await page.evaluate(() => !document.getElementById("ttOutdated").hidden);
+
+  // the "Running" overlay: up while a (slowed) run is out, gone when it finishes, and gone after a failure
+  const shown = () => page.evaluate(() => document.getElementById("lga-loader-overlay").classList.contains("show"));
+  await page.route("**/api/solve", async (route) => { await new Promise((r) => setTimeout(r, 700)); route.continue(); });
+  await page.evaluate(() => { S.seed += 1; edited("new seed"); });
+  await page.click("#runSim");
+  report.loaderDuringRun = await shown();
+  await page.waitForFunction(() => !document.getElementById("runSim").disabled, null, { timeout: 30000 });
+  report.loaderAfterRun = await shown();
+  await page.unroute("**/api/solve");
+  await page.route("**/api/solve", (route) => route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"test failure"}' }));
+  await page.evaluate(() => { S.seed += 1; edited("another seed"); });
+  await page.click("#runSim");
+  await page.waitForFunction(() => !document.getElementById("runSim").disabled, null, { timeout: 30000 });
+  report.loaderAfterError = await shown();
+  await page.unroute("**/api/solve");
   report.errors = errors;
   console.log(JSON.stringify(report));
   await browser.close();

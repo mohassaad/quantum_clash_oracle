@@ -66,9 +66,15 @@ async function runSim(note) {
   if (note) EDITS.push(note);
   RUN.busy = "sim"; RUN.from = "runSim";
   renderRunButtons();
+  loaderShow();
   try { return await simulate(); }
-  finally { RUN.busy = null; RUN.from = null; renderRunButtons(); }
+  finally { loaderHide(); RUN.busy = null; RUN.from = null; renderRunButtons(); }   // done or failed: always hidden
 }
+
+// the "Running" overlay: shown at once when a run starts, hidden from the run's own finally (an IBM
+// job can take minutes, so never on a timer)
+const loaderShow = () => document.getElementById("lga-loader-overlay").classList.add("show");
+const loaderHide = () => document.getElementById("lga-loader-overlay").classList.remove("show");
 
 // can this setup be run at all? (the server checks again)
 function setupCheck() {

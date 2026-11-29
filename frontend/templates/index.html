@@ -315,6 +315,20 @@
   </div>
 </nav>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- "Running" overlay: shown while a run (simulator or IBM) is in progress, from the run's own promise -->
+<div id="lga-loader-overlay" role="status" aria-label="Running">
+  <div class="loader-wrapper" aria-hidden="true">
+    <span class="loader-letter">R</span>
+    <span class="loader-letter">u</span>
+    <span class="loader-letter">n</span>
+    <span class="loader-letter">n</span>
+    <span class="loader-letter">i</span>
+    <span class="loader-letter">n</span>
+    <span class="loader-letter">g</span>
+    <div class="loader"></div>
+  </div>
+</div>
 <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
   <filter id="lens-refract" x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
     <feImage id="lens-map" x="0" y="0" width="112" height="76" preserveAspectRatio="none" result="map"/>
