@@ -522,7 +522,7 @@ html{scroll-padding-bottom:var(--reserve)}
   :root{--side-w:240px;--reserve:28px;--row-h:46px}
   body{padding-left:var(--side-w)}
   .tabbar{inset:0 auto 0 0;margin:0;width:var(--side-w);height:auto;display:flex;flex-direction:column;padding:18px 14px 16px;
-    background:var(--bg);border-right:1px solid var(--line);touch-action:auto;user-select:auto;-webkit-user-select:auto}
+    background:var(--side-bg);touch-action:auto;user-select:auto;-webkit-user-select:auto}   /* no divider: a slightly different shade */
   .tb-glass,.tb-lens-pos{display:none}
   .tb-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px 16px;border-bottom:1px solid var(--line)}
   .tb-top .brand{gap:10px;flex:1 1 auto;min-width:0}
@@ -820,3 +820,11 @@ html[data-bg=off] #bgField,html[data-bg=off] #bgBoard{display:none}
 .tb-bg input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 html[data-side=rail] .tb-bg{justify-content:center}
 @media (prefers-reduced-motion:reduce){.tb-bg input::before{transition:none}}
+
+/* the sidebar is set apart by a very slightly different shade, not by a line; no hairline meets its edge */
+:root{--side-bg:color-mix(in srgb,var(--bg) 95.5%,#3a2f1a)}
+html[data-theme=dark]{--side-bg:color-mix(in srgb,var(--bg) 93%,#8fb2ff)}
+@media (min-width:900px){
+  .head{border-bottom:0}
+  .tb-rowbadge,html[data-side=rail] .tb-rowbadge{box-shadow:0 0 0 2px var(--side-bg)}
+}
