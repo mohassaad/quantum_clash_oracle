@@ -793,3 +793,10 @@ svg.threads-fx path{fill:none;stroke-width:3;stroke-linecap:round}
 svg.threads-fx path.draw{stroke:var(--accent);stroke-dasharray:1;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--accent) 60%,transparent))}
 svg.threads-fx path.draw.bad{stroke:var(--bad);filter:drop-shadow(0 0 4px color-mix(in srgb,var(--bad) 60%,transparent))}
 svg.threads-fx path.snap{stroke:var(--mute);stroke-dasharray:.04 .03;stroke-width:2}
+
+/* Setup in the drawer (opened from the Timetable tab) */
+.setupbtn{display:inline-flex;align-items:center;gap:7px}
+.setupbtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+.drawer.setup{width:min(460px,94vw)}
+.drawer .setupgrid{grid-template-columns:1fr;margin-top:0}
+.drawer .setupgrid .block:first-of-type{border-top:0}

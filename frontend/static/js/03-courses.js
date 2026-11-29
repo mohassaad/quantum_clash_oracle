@@ -43,7 +43,8 @@ function placePicked(cell) {
 }
 
 // ---------------------------------------------------------------- course drawer
-const DRAWER = { course: null, opener: null };
+// one drawer, two views: a course's details, or Setup (the two slots, clash rules, Grover settings)
+const DRAWER = { course: null, opener: null, mode: null };
 function courseCard(c, i) {
   return `
     <div class="course" style="--c:${color(i)}" data-ci="${i}">
@@ -63,7 +64,7 @@ function courseCard(c, i) {
 }
 
 function renderDrawer() {
-  if (!DRAWER.course) return;
+  if (DRAWER.mode !== "course" || !DRAWER.course) return;
   const i = S.courses.indexOf(DRAWER.course);
   if (i < 0) { closeDrawer(); return; }
   acClose();
@@ -71,28 +72,50 @@ function renderDrawer() {
   $("#drawerBody").innerHTML = courseCard(DRAWER.course, i);
 }
 
-function openDrawer(i, opener) {
-  DRAWER.course = S.courses[i];
-  DRAWER.opener = opener || null;
-  renderDrawer();
+function showDrawer(mode) {
+  DRAWER.mode = mode;
   const d = $("#drawer");
+  $("#drawerBody").hidden = mode !== "course";
+  $("#drawerSetup").hidden = mode !== "setup";
+  d.classList.toggle("setup", mode === "setup");
   d.inert = false;
   d.classList.add("open");
   $("#drawerScrim").classList.add("on");
   for (const el of [$("header"), $("main"), $("#tabbar")]) el.inert = true;   // keep focus in the drawer
+}
+
+function openDrawer(i, opener) {
+  DRAWER.course = S.courses[i];
+  DRAWER.opener = opener || null;
+  DRAWER.mode = "course";
+  renderDrawer();
+  showDrawer("course");
   setTimeout(() => $("#drawerBody input.name")?.focus(), 30);
 }
 
-function closeDrawer() {
-  if (!DRAWER.course) return;
-  const c = DRAWER.course;
+function openSetup(opener, focusSel) {
   DRAWER.course = null;
+  DRAWER.opener = opener || null;
+  $("#drawerTitle").textContent = "Setup";
+  showDrawer("setup");
+  setTimeout(() => {
+    const el = $(focusSel || "#opt0");
+    el?.focus({ preventScroll: true });
+    el?.closest(".block")?.scrollIntoView({ block: "nearest" });
+  }, 30);
+}
+
+function closeDrawer() {
+  if (!DRAWER.mode) return;
+  const { mode, course: c, opener } = DRAWER;
+  DRAWER.course = null; DRAWER.mode = null;
   acClose();
   const d = $("#drawer");
   d.classList.remove("open");
   d.inert = true;
   $("#drawerScrim").classList.remove("on");
   for (const el of [$("header"), $("main"), $("#tabbar")]) el.inert = false;
+  if (mode === "setup") { (opener && opener.isConnected ? opener : $("#setupBtn"))?.focus(); return; }
   const i = S.courses.indexOf(c);
   (i >= 0 ? document.querySelector(`[data-edit="${i}"]`) : $("#addCourse"))?.focus();
 }
