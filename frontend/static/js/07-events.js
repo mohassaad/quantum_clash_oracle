@@ -227,7 +227,7 @@ async function start() {
   initTheme();
   initSide();
   wireViewer();
-  // the timetable tab is sized to the window minus the header (no page scroll on desktop)
+  // the Timetable section is sized to the window minus the header (one screen on desktop)
   const setHead = () => document.documentElement.style.setProperty("--head-h", `${$("header").offsetHeight}px`);
   new ResizeObserver(setHead).observe($("header"));
   setHead();
