@@ -1,0 +1,53 @@
+// Drives the page in Chromium (Playwright) and prints a JSON report for test_manual_runs.py:
+// how many /api/solve requests the page made after each kind of edit, and after pressing Run.
+// Usage: node no_autorun.js http://127.0.0.1:PORT/
+const { chromium } = require("playwright");
+
+(async () => {
+  const url = process.argv[2];
+  let browser;
+  try { browser = await chromium.launch(); } catch (e) { console.log(JSON.stringify({ skip: `no browser: ${e.message}` })); return; }
+  const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  let solves = 0;
+  page.on("request", (r) => { if (r.url().includes("/api/solve")) solves++; });
+  await page.goto(url, { waitUntil: "load" });
+  await page.waitForFunction(() => typeof R !== "undefined" && R && !R.pending, null, { timeout: 30000 });
+  const report = { atLoad: solves, edits: {} };
+  const settle = () => page.waitForTimeout(600);           // longer than any old debounce (250 ms)
+  const close = () => page.evaluate(() => closeDrawer());
+  const step = async (name, fn) => { const before = solves; await fn(); await settle(); report.edits[name] = solves - before; };
+
+  await step("add course", async () => { await page.click("#addCourse"); await close(); });
+  await step("edit course", async () => {
+    await page.click('[data-edit="0"]');
+    await page.fill('#drawerBody input[data-f="room"]', "Hall 9");
+    await close();
+  });
+  await step("preference", async () => {
+    await page.click('[data-edit="1"]');
+    await page.click('#drawerBody [data-prefset="1"][data-v="B"]');
+    await close();
+  });
+  await step("rule", async () => {
+    await page.click("#setupBtn");
+    await page.click("#rules .rule >> nth=0");
+    await close();
+  });
+  await step("reorder", async () => { await page.focus('[data-drag="0"]'); await page.keyboard.press("ArrowRight"); });
+  await step("slot", async () => { await page.click("#setupBtn"); await page.selectOption("#opt0", { index: 3 }); await close(); });
+  await step("delete course", async () => {
+    await page.click('[data-edit="4"]');
+    await page.click("#drawerBody [data-del]");
+  });
+  report.outdatedShown = await page.evaluate(() => !document.getElementById("ttOutdated").hidden && !document.getElementById("ansOutdated").hidden);
+  const before = solves;
+  await page.click("#runSim");
+  await page.waitForFunction(() => !document.getElementById("runSim").disabled && !outdated(), null, { timeout: 30000 });
+  report.run = solves - before;
+  report.outdatedAfterRun = await page.evaluate(() => !document.getElementById("ttOutdated").hidden);
+  report.errors = errors;
+  console.log(JSON.stringify(report));
+  await browser.close();
+})().catch((e) => { console.log(JSON.stringify({ error: String(e) })); process.exit(1); });
