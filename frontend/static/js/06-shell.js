@@ -201,7 +201,7 @@ function initTabs(onNear) {
   TAB.onNear = onNear;                 // draw a section's heavy content (circuit, charts) when it gets near
   TAB.near = TAB.panels.map((_, i) => i === 0);
   TAB.idx = -1;
-  const fromHash = SECTIONS.indexOf(location.hash.slice(1));     // read before the first mark() rewrites it
+  const fromHash = SECTIONS.indexOf(document.documentElement.dataset.goto);   // set by the head script
   // the lens and its refraction map only exist in the phone pill; measure when that layout is active
   let mapBuilt = false;
   const measure = () => {
@@ -226,6 +226,12 @@ function initTabs(onNear) {
   };
   pos.addEventListener("transitionend", (e) => { if (e.propertyName === "transform") pos.classList.remove("spring"); });
 
+  // the URL follows the section in view without adding history entries; not before the page has
+  // loaded, since the browser scrolls to the URL's fragment at load (#timetable is also the grid's id)
+  const setHash = () => {
+    const hash = `#${SECTIONS[TAB.idx]}`;
+    if (document.readyState === "complete" && location.hash !== hash) history.replaceState(null, "", hash);
+  };
   // the section now in view: sidebar item, phone lens, URL hash
   const mark = (i, { animate = true } = {}) => {
     if (i === TAB.idx) return;
@@ -234,8 +240,7 @@ function initTabs(onNear) {
     if (!list.contains(document.activeElement)) TAB.tabs.forEach((t, k) => { t.tabIndex = k === i ? 0 : -1; });
     markUnder(-1);
     moveTo(i, animate);
-    const hash = `#${SECTIONS[i]}`;
-    if (location.hash !== hash) history.replaceState(null, "", hash);
+    setHash();
     // its "1" badge clears once the section has been in view for about a second
     clearTimeout(TAB.dwell);
     TAB.dwell = setTimeout(() => {
@@ -325,11 +330,12 @@ function initTabs(onNear) {
   pos.addEventListener("pointercancel", release);
   // a hash in the address (#circuit, #analysis) opens the page at that section
   mark(fromHash > 0 ? fromHash : 0, { animate: false });
-  if (fromHash > 0) {
-    requestAnimationFrame(() => TAB.select(fromHash, { instant: true }));
-    // the browser's own jump to an element with the same id (#circuit) comes at load: go to the section again
-    addEventListener("load", () => requestAnimationFrame(() => TAB.select(fromHash, { instant: true })), { once: true });
-  }
+  if (fromHash > 0) requestAnimationFrame(() => TAB.select(fromHash, { instant: true }));
+  // once loaded (late images and fonts move things), go to that section again; the URL follows from here
+  addEventListener("load", () => requestAnimationFrame(() => {
+    if (fromHash > 0) TAB.select(fromHash, { instant: true });
+    setHash();
+  }), { once: true });
   // a hash typed or followed later goes to its section (not to an element that happens to share the name)
   addEventListener("hashchange", () => {
     const i = SECTIONS.indexOf(location.hash.slice(1));

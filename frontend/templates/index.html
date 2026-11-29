@@ -18,6 +18,13 @@
   document.documentElement.setAttribute("data-side", s);
   /* the animated background: on unless switched off before */
   try { if (localStorage.getItem("tco.bg") === "off") document.documentElement.setAttribute("data-bg", "off"); } catch (e) {}
+  /* a section in the URL (#timetable, #circuit, #analysis): the page scrolls to it once built; the hash is
+     taken off first so the browser does not jump to the element of the same id while loading */
+  var h = location.hash.slice(1);
+  if (h === "timetable" || h === "circuit" || h === "analysis") {
+    document.documentElement.setAttribute("data-goto", h);
+    history.replaceState(null, "", location.pathname + location.search);
+  }
 })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
