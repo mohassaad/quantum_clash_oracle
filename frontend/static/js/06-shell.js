@@ -261,7 +261,21 @@ function initTabs(onNear) {
     if (i === 0) scrollTo({ top: 0, behavior });           // the top of the page: header and timetable
     else TAB.panels[i].scrollIntoView({ behavior, block: "start" });
     if (focus) TAB.tabs[i].focus();
+    pin = i ? { i, until: performance.now() + 2000, smooth: behavior === "smooth" } : null;
   };
+  // content drawn above the target while the jump lands (the circuit, fonts) must not push it away:
+  // for two seconds, a resize above puts the section back at the top, unless the user scrolls meanwhile
+  let pin = null;
+  const unpin = () => { pin = null; };
+  for (const ev of ["wheel", "touchstart", "keydown", "mousedown"]) addEventListener(ev, unpin, { passive: true });
+  const repin = () => {
+    if (!pin || pin.smooth) return;                      // a smooth scroll still on its way: wait for it to end
+    if (performance.now() > pin.until) { pin = null; return; }
+    const top = TAB.panels[pin.i].getBoundingClientRect().top;
+    if (Math.abs(top) > 1) scrollBy({ top, behavior: "instant" });
+  };
+  addEventListener("scrollend", () => { if (pin) { pin.smooth = false; repin(); } });
+  new ResizeObserver(repin).observe(document.querySelector("main"));
   addEventListener("scrollend", () => { if (lockTo !== null) { lockTo = null; clearTimeout(lockTimer); spy(); } });
 
   // scroll-spy: the section that crosses a line 45 % down the viewport is the current one

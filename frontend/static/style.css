@@ -850,11 +850,9 @@ html[data-theme=dark]{--side-bg:color-mix(in srgb,var(--bg) 93%,#8fb2ff)}
 
 /* ======================================================================
    One scrolling page: the Timetable section is one screen (with the header), Circuit and Analysis
-   follow, each at least a screen tall. Soft snap points: the top of the page, Circuit, Analysis
-   (proximity only, so a long section never traps the scroll).
+   follow, each at least a screen tall so the sidebar can bring each one to the top of the screen.
+   No scroll snapping: even "proximity" snap pulled small mouse-wheel steps back to the top.
    ====================================================================== */
 @media (min-width:900px){
-  html{scroll-snap-type:y proximity}
-  header{scroll-snap-align:start}
-  #panel-circuit,#panel-analysis{scroll-snap-align:start;min-height:100dvh}
+  #panel-circuit,#panel-analysis{min-height:100dvh}
 }
