@@ -18,7 +18,8 @@ The page (templates/index.html + static/) talks to this small JSON API:
   GET  /api/results    saved results/ files (real IBM run, noise sweep, ledger)
   GET  /api/hardware            can this server use a real IBM chip? (never shows credentials)
   POST /api/hardware/run        submit the problem to a real chip (returns at once)
-  GET  /api/hardware/job/<id>   poll a hardware job: connecting / queued / running / done / error
+  GET  /api/hardware/job/<id>   poll a hardware job: connecting / queued / running / done / error / cancelled
+  POST /api/hardware/job/<id>/cancel  stop a hardware job (asks IBM to cancel it once submitted)
 All quantum work is done by backend/ (Qiskit).
 """
 import os
@@ -132,6 +133,14 @@ def api_hardware_job(job_id):
     if job is None:
         return jsonify(error="unknown job"), 404
     return jsonify(job)
+
+
+@app.post("/api/hardware/job/<job_id>/cancel")
+def api_hardware_cancel(job_id):
+    out = hardware_jobs.cancel(job_id)
+    if out is None:
+        return jsonify(error="unknown job"), 404
+    return jsonify(out)
 
 
 def main():

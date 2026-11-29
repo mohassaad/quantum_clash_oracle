@@ -975,3 +975,6 @@ html[data-theme="light"] .loader-wrapper { color: #10192b; }
     .loader-letter { animation: none; opacity: 1; }
     .loader::after { animation: none; opacity: 0; }
 }
+/* Stop, under the animation: one of our secondary buttons (Esc does the same) */
+#lga-loader-overlay { flex-direction: column; }
+#lga-loader-overlay .loader-stop { position: relative; z-index: 3; margin-top: 46px; min-height: 34px; padding: 5px 20px; }

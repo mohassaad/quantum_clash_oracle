@@ -63,7 +63,14 @@ leaves room at the bottom so nothing is covered.
   on the answer and above the timetable until the next run finishes (undoing the edits clears it).
   While a run is out, the button pressed shows a small spinner, both buttons wait, and a *Running*
   overlay covers the page (shown at once, hidden from the run's own promise when it finishes or
-  fails; for IBM it stays until the job is done or has failed; a still word with reduced motion). The page runs
+  fails; for IBM it stays until the job is done or has failed; a still word with reduced motion).
+  **Stop** under the animation (or Esc) ends the wait at once: the overlay goes, both buttons come
+  back, the previous result stays (still marked as edited) and a note says *Run stopped*. The
+  simulator request is aborted and an answer that still arrives is ignored (never cached or shown;
+  each run has its own id). For IBM, Stop asks the server to cancel the job: once IBM has it, the
+  Qiskit job's `cancel()` is called and the note says whether IBM accepted; if there is no IBM job id
+  yet, the job is not sent (or is cancelled as soon as it is) and the note says *Stopped. The IBM job
+  may still finish.* The page runs
   the simulator once by itself, on the first load, when the example is not already embedded.
 - Above the grid: *New shots* (run the simulator again with new random shots) and *Replay* (play
   Grover's rounds on the timetable again).
@@ -206,6 +213,7 @@ switch) turns it off or on; the choice is remembered in your browser.
 | `POST /api/curve` | Probability of a valid plan after each round (the page loads it lazily) |
 | `POST /api/circuit` | PNG of the full Grover circuit (waits for the drawing) |
 | `GET /api/circuit/<key>` | The same PNG by key; HTTP 202 while it is being drawn |
+| `POST /api/hardware/job/<id>/cancel` | Stop a hardware job: `cancelled` says whether IBM accepted the cancel |
 | `POST /api/circuit/stats` | Circuit size: qubits, gates per stage, and gates / depth / CNOTs after compiling |
 | `GET /api/results` | Saved `results/` files |
 | `GET /api/hardware` | Whether real hardware is set up (never shows credentials) |

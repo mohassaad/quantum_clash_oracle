@@ -97,6 +97,16 @@ def test_edits_do_not_trigger_a_run_in_the_browser():
     assert report["run"] == 1 and report["outdatedAfterRun"] is False
     assert report["loaderDuringRun"] is True and report["loaderAfterRun"] is False
     assert report["loaderAfterError"] is False                   # a failed run always hides the overlay
+    # Stop hides the overlay at once and gives the buttons back; the result stays, marked outdated
+    assert report["stop"] == {"overlay": False, "simEnabled": True, "ibmBusy": "false", "outdated": True}
+    assert report["stopToast"] == "Run stopped" and report["escStops"] is True
+    # the stopped run's late answer is ignored: not shown, not cached
+    assert report["afterLate"] == {"sameResult": True, "cached": False, "outdated": True}
+    # IBM: Stop cancels the job when it has an id; without one, the page warns and cancels it when the id arrives
+    assert report["ibmStop"]["cancels"] == ["ibm-1"] and "IBM cancelled the job" in report["ibmStop"]["toast"]
+    assert report["ibmStop"]["overlay"] is False and report["ibmStop"]["job"] is None
+    assert report["ibmStopNoId"]["toast"] == "Stopped. The IBM job may still finish." and report["ibmStopNoId"]["overlay"] is False
+    assert report["ibmStopNoId"]["lateCancel"] == ["ibm-2"] and report["ibmStopNoId"]["job"] is None
     assert report["errors"] == []
 
 
@@ -110,4 +120,5 @@ def test_running_overlay_is_in_the_page_once_with_seven_letters(client):
     assert "#lga-loader-overlay.show { display: flex; }" in css and "0.731s" in css and "nth-child(8)" not in css
     assert "Poppins" not in css and "Poppins" not in html                     # our own display font, no new font request
     js = open(os.path.join(JS, "02-solve.js"), encoding="utf-8").read() + open(os.path.join(JS, "05-circuit.js"), encoding="utf-8").read()
-    assert js.count("loaderShow()") == 2 and "finally { loaderHide();" in js and "loaderHide();   " in js
+    assert "loaderShow();" in js and "endRun(tok)" in js and js.count("finally { endRun(tok); }") == 1
+    assert 'id="loaderStop"' in html and ">Stop</button>" in html

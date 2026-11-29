@@ -317,7 +317,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <!-- "Running" overlay: shown while a run (simulator or IBM) is in progress, from the run's own promise -->
-<div id="lga-loader-overlay" role="status" aria-label="Running">
+<div id="lga-loader-overlay" role="dialog" aria-modal="true" aria-label="Running">
   <div class="loader-wrapper" aria-hidden="true">
     <span class="loader-letter">R</span>
     <span class="loader-letter">u</span>
@@ -328,6 +328,7 @@
     <span class="loader-letter">g</span>
     <div class="loader"></div>
   </div>
+  <button type="button" class="btn loader-stop" id="loaderStop" title="Stop this run (Esc)">Stop</button>
 </div>
 <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
   <filter id="lens-refract" x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">

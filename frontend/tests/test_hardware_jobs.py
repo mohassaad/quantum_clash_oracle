@@ -1,6 +1,7 @@
 """Real-hardware path of the front end, tested with fake IBM objects: no network, no credentials."""
 import os
 import sys
+import threading
 import time
 from types import SimpleNamespace
 
@@ -156,3 +157,62 @@ def test_old_finished_jobs_are_forgotten():
     with hj._LOCK:
         hj._prune()
     assert len(hj.JOBS) == hj.MAX_KEPT and "old0" not in hj.JOBS and f"old{hj.MAX_KEPT + 14}" in hj.JOBS
+
+
+# ---------------------------------------------------------------- Stop (the overlay's button)
+class CancellableJob(FakeJob):
+    """Stays queued until cancelled; records the cancel call like qiskit-ibm-runtime's RuntimeJobV2."""
+    def __init__(self, refuse=False):
+        self.states, self.cancel_calls, self.refuse = ["QUEUED"], 0, refuse
+
+    def cancel(self):
+        self.cancel_calls += 1
+        if self.refuse:
+            raise RuntimeError("job is already running and cannot be cancelled")
+
+
+def _until(pred, what):
+    for _ in range(300):
+        if pred():
+            return
+        time.sleep(0.01)
+    raise AssertionError(f"timed out waiting for {what}")
+
+
+def test_stop_cancels_the_ibm_job_when_it_has_a_job_id(client, fake_ibm, three_courses, monkeypatch):
+    ibm = CancellableJob()
+    monkeypatch.setattr(hj, "make_sampler", lambda backend: SimpleNamespace(run=lambda pubs, shots: ibm))
+    job = client.post("/api/hardware/run", json=three_courses).get_json()
+    _until(lambda: hj.JOBS[job["id"]].get("_job") is not None, "the IBM job id")
+    out = client.post(f"/api/hardware/job/{job['id']}/cancel").get_json()
+    assert out["cancelled"] is True and out["ibm_job_id"] == "fake-123" and ibm.cancel_calls == 1
+    assert client.get(f"/api/hardware/job/{job['id']}").get_json()["status"] == "cancelled"
+    # no longer running: a new job may start
+    assert client.post("/api/hardware/run", json=three_courses).get_json()["status"] == "connecting"
+
+
+def test_stop_before_the_job_reaches_ibm_never_sends_it(client, fake_ibm, three_courses, monkeypatch):
+    gate, sent = threading.Event(), []
+    monkeypatch.setattr(hj, "connect", lambda: (gate.wait(5), SimpleNamespace(name="ibm_fake"))[1])
+    monkeypatch.setattr(hj, "make_sampler", lambda backend: SimpleNamespace(run=lambda pubs, shots: sent.append(1) or CancellableJob()))
+    job = client.post("/api/hardware/run", json=three_courses).get_json()
+    out = client.post(f"/api/hardware/job/{job['id']}/cancel").get_json()
+    assert out["cancelled"] is False and out["ibm_job_id"] is None             # no job id yet: the page just stops waiting
+    gate.set()
+    _until(lambda: hj.JOBS[job["id"]]["status"] == "cancelled", "the job to end")
+    assert sent == []                                                         # it was never sent to IBM
+
+
+def test_a_cancel_ibm_refuses_is_reported(client, fake_ibm, three_courses, monkeypatch):
+    ibm = CancellableJob(refuse=True)
+    monkeypatch.setattr(hj, "make_sampler", lambda backend: SimpleNamespace(run=lambda pubs, shots: ibm))
+    job = client.post("/api/hardware/run", json=three_courses).get_json()
+    _until(lambda: hj.JOBS[job["id"]].get("_job") is not None, "the IBM job id")
+    out = client.post(f"/api/hardware/job/{job['id']}/cancel").get_json()
+    assert out["cancelled"] is False and ibm.cancel_calls == 1 and "did not cancel" in out["message"]
+    assert TOKEN not in out["message"] and CRN not in out["message"]
+    assert hj.JOBS[job["id"]]["status"] == "queued"                           # IBM still has it
+
+
+def test_cancel_of_an_unknown_job_is_404(client):
+    assert client.post("/api/hardware/job/nope/cancel").status_code == 404

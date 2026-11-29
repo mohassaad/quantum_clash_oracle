@@ -146,7 +146,7 @@ async function hwAvailability() {
 // They follow the setup being edited, not the last result.
 const IBM = { confirm: null };
 function ibmState() {
-  const a = HWA, d = draft(), busy = hwJob && !["done", "error"].includes(hwJob.status);
+  const a = HWA, d = draft(), busy = hwJob && ["connecting", "queued", "running"].includes(hwJob.status);
   if (busy) return { ok: false, label: `Job ${hwJob.status} on ${hwJob.backend || "IBM"}…`, why: "You can keep working; the result appears in Analysis." };
   if (!a) return { ok: false, why: "Checking IBM access…" };
   if (!a.available) {
@@ -200,33 +200,43 @@ async function runHardware(from) {
   IBM.confirm = null;
   const a = await hwAvailability();
   if (!a.available || !ibmState().ok || RUN.busy) { renderIbm(); return; }
-  RUN.busy = "ibm"; RUN.from = from || "ibmTimetable";
-  renderRunButtons();
-  loaderShow();
+  const tok = beginRun("ibm", from || "ibmTimetable");
   try {
     // the chip's counts are compared with the simulator's for the same setup: run the simulator first if edited
     if (outdated() && !(await simulate())) return;
+    if (tok !== RUN.token) return;                 // stopped while the simulator ran: nothing goes to IBM
     const r = lastFinal;
     const sim = { counts: r.counts, success_rate: r.success_rate, shots: r.shots, valid: r.valid };
+    RUN.phase = "submit";
     try {
       const job = await (await post("/api/hardware/run", { ...JSON.parse(r._k || runKey()), hw_shots: Math.min(S.shots, a.max_shots) })).json();
+      if (tok !== RUN.token) {                     // stopped while sending: never shown; cancel it if it was created
+        if (job.id && ["connecting", "queued", "running"].includes(job.status)) cancelHw(job.id);
+        return;
+      }
       if (job.status === "unavailable") { HWA = { ...a, available: false, message: job.message }; toast("Real hardware is not set up on this server"); return; }
       hwJob = { ...job, sim, n: r.courses.length };
+      RUN.phase = "wait";
       toast("Sending the job to IBM Quantum…");
       const end = hwJobEnd();
       pollHw();
-      await end;                                   // the run lasts until the job is done or has failed
-      renderHwJob();
+      await end;                                   // the run lasts until the job is done, has failed, or is stopped
+      if (tok !== RUN.token) return;
     } catch (e) {
+      if (tok !== RUN.token) return;
       hwJob = { status: "error", message: e.message, sim };
       toast(esc(e.message));
     }
     renderHwJob();
   } finally {
-    loaderHide();                                  // done, failed or refused: the overlay always goes
-    RUN.busy = null; RUN.from = null;
-    renderRunButtons();
+    endRun(tok);                                   // done, failed or refused: the overlay always goes
   }
+}
+
+// ask the server to stop a hardware job; { cancelled: true } when IBM accepted the cancel
+async function cancelHw(id) {
+  try { return await (await post(`/api/hardware/job/${encodeURIComponent(id)}/cancel`, {})).json(); }
+  catch (e) { return null; }
 }
 
 // resolves when the current hardware job is done or has failed (pollHw settles it); at once if no
@@ -241,10 +251,12 @@ function hwSettle() { HW_END.splice(0).forEach((f) => f()); }
 function pollHw() {
   clearTimeout(hwTimer);
   if (!hwJob || !["connecting", "queued", "running"].includes(hwJob.status)) { hwSettle(); return; }
+  const cur = hwJob;
   hwTimer = setTimeout(async () => {
     try {
-      const res = await fetch(`/api/hardware/job/${hwJob.id}`);
+      const res = await fetch(`/api/hardware/job/${cur.id}`);
       const j = res.ok ? await res.json() : { status: "error", message: `The server lost this job (${res.status})` };
+      if (hwJob !== cur) return;                   // stopped (or replaced) while this answer was on its way
       const before = hwJob.status;
       hwJob = { ...hwJob, ...j };
       if (j.status !== before) { toastForJob(hwJob); if (j.status === "done") bumpBadge(2); }
