@@ -44,7 +44,9 @@ async function post(url, body) {
 // "Edited, press Run", until the next run. "Run on simulator" asks the server for Grover's result.
 const runKey = () => JSON.stringify(payload());
 const outdated = () => !!R && R._k !== runKey();            // the result shown was run for another setup
-const RUN = { busy: null, from: null };                      // "sim" | "ibm" while a run request is out
+// the run in progress: busy "sim" | "ibm", the button pressed, and a token; Stop (or a new run) changes
+// the token, so whatever the stopped run still does afterwards is dropped
+const RUN = { busy: null, from: null, phase: null, token: null, seq: 0 };
 
 function edited(note) {
   if (note) EDITS.push(note);
@@ -61,20 +63,67 @@ async function simulate() {
   return runSolve();
 }
 
-async function runSim(note) {
+async function runSim(note, from = "runSim") {
   if (RUN.busy || !setupCheck().ok) return false;
   if (note) EDITS.push(note);
-  RUN.busy = "sim"; RUN.from = "runSim";
-  renderRunButtons();
-  loaderShow();
+  const tok = beginRun("sim", from);
   try { return await simulate(); }
-  finally { loaderHide(); RUN.busy = null; RUN.from = null; renderRunButtons(); }   // done or failed: always hidden
+  finally { endRun(tok); }                      // done or failed: the overlay always goes
 }
 
-// the "Running" overlay: shown at once when a run starts, hidden from the run's own finally (an IBM
-// job can take minutes, so never on a timer)
-const loaderShow = () => document.getElementById("lga-loader-overlay").classList.add("show");
-const loaderHide = () => document.getElementById("lga-loader-overlay").classList.remove("show");
+// a run starts: both run buttons wait, the "Running" overlay shows at once (its Stop button focused)
+function beginRun(kind, from) {
+  RUN.busy = kind; RUN.from = from; RUN.phase = kind; RUN.token = ++RUN.seq;
+  renderRunButtons();
+  loaderShow();
+  return RUN.token;
+}
+
+// the run with this token ends (from its own finally; an IBM job can take minutes, so never on a
+// timer). A stopped run's token is already gone: nothing happens.
+function endRun(tok) {
+  if (tok !== RUN.token) return false;
+  const from = RUN.from;
+  RUN.busy = null; RUN.from = null; RUN.phase = null; RUN.token = null;
+  loaderHide();
+  renderRunButtons();
+  (document.getElementById(from)?.matches("button") ? document.getElementById(from)
+    : document.querySelector(`#${from} [data-ibm-run]`))?.focus({ preventScroll: true });
+  return true;
+}
+
+// the "Running" overlay is modal while it shows: the page behind it can't be reached
+const OVERLAY_INERT = ["header", "main", "#tabbar"];
+function loaderShow() {
+  document.getElementById("lga-loader-overlay").classList.add("show");
+  for (const s of OVERLAY_INERT) document.querySelector(s).inert = true;
+  document.getElementById("loaderStop").focus({ preventScroll: true });
+}
+function loaderHide() {
+  document.getElementById("lga-loader-overlay").classList.remove("show");
+  for (const s of OVERLAY_INERT) document.querySelector(s).inert = false;
+}
+
+// Stop (the overlay's button, or Esc): the page is usable again at once and keeps the result it had
+// (still marked as outdated). The simulator request is aborted and its answer, if it still comes, is
+// ignored (never cached, never shown). An IBM job is cancelled when IBM already has it; otherwise the
+// page just stops waiting for it.
+async function stopRun() {
+  if (!RUN.busy) return;
+  const kind = RUN.busy, phase = RUN.phase, job = hwJob;
+  endRun(RUN.token);
+  ++reqId; ctl?.abort();                        // a late simulator answer is dropped (runSolve checks reqId)
+  markOutdated();
+  if (!outdated()) setStatus("", "Run stopped");
+  if (kind === "sim" || phase === "sim") { toast("Run stopped"); return; }   // nothing was sent to IBM
+  clearTimeout(hwTimer);                        // stop waiting for the chip
+  hwJob = null;
+  hwSettle();
+  renderHwJob(); renderIbm();
+  if (!job?.id || !["connecting", "queued", "running"].includes(job.status)) { toast("Stopped. The IBM job may still finish."); return; }
+  const out = await cancelHw(job.id);
+  toast(out?.cancelled ? "Run stopped. IBM cancelled the job." : "Stopped. The IBM job may still finish.");
+}
 
 // can this setup be run at all? (the server checks again)
 function setupCheck() {

@@ -162,9 +162,13 @@ function wire() {
   $("#resample").addEventListener("click", () => {          // a run, as before: same setup, new random shots
     if (RUN.busy || !setupCheck().ok) return;
     S.seed += 1;
-    runSim("Ran the simulation again with new random samples");
+    runSim("Ran the simulation again with new random samples", "resample");
   });
   $("#runSim").addEventListener("click", () => runSim());
+  $("#loaderStop").addEventListener("click", stopRun);              // Stop under the "Running" animation
+  document.addEventListener("keydown", (ev) => {                    // Esc stops a run too
+    if (ev.key === "Escape" && RUN.busy) { ev.preventDefault(); ev.stopImmediatePropagation(); stopRun(); }
+  }, true);
   $("#replay").addEventListener("click", replayRounds);
   $("#showFixed").addEventListener("change", (ev) => { S.showFixed = ev.target.checked; edited(S.showFixed ? "Showing the other classes" : "Hiding the other classes"); });
   $("#view").addEventListener("change", (ev) => { S.view = ev.target.value; renderTimetable(); });

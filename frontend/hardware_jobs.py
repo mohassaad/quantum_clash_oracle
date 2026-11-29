@@ -127,11 +127,45 @@ def _start(job, qc):
         with QISKIT_LOCK:
             tqc = transpile_for(backend, qc)
             job.update(depth=tqc.depth(), two_qubit_gates=tqc.num_nonlocal_gates())
+        if job.get("_cancel"):                    # stopped while connecting: never send it to IBM
+            job.update(status="cancelled", message="Stopped before it was sent to IBM", finished=time.time())
+            return
         ibm_job = make_sampler(backend).run([tqc], shots=job["shots"])
         job.update(_job=ibm_job, ibm_job_id=_job_id(ibm_job), status="queued",
                    message=f"Job queued on {job['backend']}")
+        if job.get("_cancel"):                    # stopped while it was being submitted: cancel it now
+            _cancel_ibm(job)
     except Exception as e:  # noqa: BLE001 -- shown to the user, scrubbed
         job.update(status="error", message=_scrub(e), finished=time.time())
+
+
+def cancel(job_id):
+    """Stop a hardware job (the page's Stop button). With an IBM job already submitted, ask IBM to
+    cancel it and report whether IBM accepted. Still connecting (no IBM job id yet): mark it, so the
+    background thread does not send it, or cancels it right after sending. None for an unknown job."""
+    with _LOCK:
+        job = JOBS.get(job_id)
+    if job is None:
+        return None
+    if job["status"] not in ACTIVE:
+        return {"cancelled": False, "status": job["status"], "ibm_job_id": job.get("ibm_job_id"),
+                "message": f"The job is already {job['status']}."}
+    if job.get("_job") is None:
+        job["_cancel"] = True
+        return {"cancelled": False, "status": job["status"], "ibm_job_id": None,
+                "message": "No IBM job id yet: it will not be sent, or is cancelled as soon as it is."}
+    return _cancel_ibm(job)
+
+
+def _cancel_ibm(job):
+    try:
+        job["_job"].cancel()                      # qiskit-ibm-runtime: raises if IBM refuses
+    except Exception as e:  # noqa: BLE001 -- shown to the user, scrubbed
+        return {"cancelled": False, "status": job["status"], "ibm_job_id": job.get("ibm_job_id"),
+                "message": f"IBM did not cancel the job: {_scrub(e)}"}
+    job.update(status="cancelled", message="Cancelled at your request", finished=time.time())
+    return {"cancelled": True, "status": "cancelled", "ibm_job_id": job.get("ibm_job_id"),
+            "message": "IBM cancelled the job."}
 
 
 def _job_id(ibm_job):
@@ -162,7 +196,7 @@ def status(job_id):
     if job is None:
         return None
     ibm_job = job.get("_job")
-    if ibm_job is None or job["status"] in ("done", "error"):
+    if ibm_job is None or job["status"] not in ACTIVE:
         return _public(job)
     now = time.time()
     if now - job["_checked"] < STATUS_CACHE_S:
