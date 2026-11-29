@@ -23,6 +23,12 @@ from backend.grover import success_rate
 MAX_QUBITS = 5
 MAX_SHOTS = 1000
 STATUS_CACHE_S = 2.0          # ask IBM for a job's status at most every 2 s
+MAX_KEPT = 20                 # finished jobs kept for the page; older ones are forgotten
+ACTIVE = ("connecting", "queued", "running")
+
+
+class Busy(RuntimeError):
+    """Another hardware job is still running: only one at a time, to protect the free IBM minutes."""
 
 JOBS = {}
 _LOCK = threading.Lock()
@@ -91,10 +97,30 @@ def submit(qc, *, qubits, shots, valid):
            "counts": None, "success_rate": None, "submitted": time.time(), "finished": None,
            "_job": None, "_checked": 0.0}
     with _LOCK:
+        running = next((j for j in JOBS.values() if j["status"] in ACTIVE), None)
+        if running is not None:
+            raise Busy(f"A real-hardware job is already {running['status']} "
+                       f"({running.get('backend') or 'IBM'}). Only one runs at a time, to protect "
+                       "the free IBM minutes; wait for it to finish.")
         JOBS[job["id"]] = job
+        _prune()
     first = _public(job)                      # snapshot before the thread can move it on
     threading.Thread(target=_start, args=(job, qc), daemon=True).start()
     return first
+
+
+def _prune():
+    """Forget the oldest finished jobs beyond MAX_KEPT (call with _LOCK held)."""
+    done = [k for k, j in JOBS.items() if j["status"] not in ACTIVE]
+    for k in done[:max(0, len(done) - MAX_KEPT)]:
+        JOBS.pop(k, None)
+
+
+def busy():
+    """The running job's public record, or None."""
+    with _LOCK:
+        j = next((j for j in JOBS.values() if j["status"] in ACTIVE), None)
+    return _public(j) if j else None
 
 
 def _start(job, qc):
