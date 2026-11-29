@@ -23,14 +23,48 @@ function wire() {
     const li = ev.target.closest(".ac li[data-k]");
     if (li) { ev.preventDefault(); acPick(+li.dataset.k); }
   });
+  // a course's sections (Custom timetable): pick a day and slot, add one (up to 4), remove one (down to 2)
+  const sectionsChanged = (c, note, focusSel) => {
+    renderDrawer();
+    document.querySelector(`#drawerBody ${focusSel}`)?.focus();
+    renderChips();
+    edited(note);
+  };
   $("#drawerBody").addEventListener("change", (ev) => {
     const t = ev.target;
+    if (t.dataset.sec !== undefined) {
+      const c = S.courses[+t.dataset.sec], k = +t.dataset.k;
+      const [day, slot] = t.value.split("|");
+      c.sections[k] = [day, +slot];
+      sectionsChanged(c, `${short(c)}: section ${SEC_LETTERS[k]} is now ${day} · Slot ${slot}`, `[data-sec="${t.dataset.sec}"][data-k="${k}"]`);
+      return;
+    }
     if (!t.dataset.f) return;
     const i = +t.dataset.i;
     if (t.dataset.f === "name") maybeAutofill(i);
     remember(i);
   });
   $("#drawerBody").addEventListener("click", (ev) => {
+    const add = ev.target.closest("[data-secadd]");
+    if (add) {
+      const i = +add.dataset.secadd, c = S.courses[i];
+      if (c.sections.length >= MAX_SECTIONS) return;
+      const free = D.days.flatMap((d) => D.slots.map((_, k) => [d, k + 1])).find((t) => !c.sections.some((u) => sameTime(u, t)));
+      c.sections.push(free);
+      sectionsChanged(c, `${short(c)}: added section ${SEC_LETTERS[c.sections.length - 1]}`, `[data-sec="${i}"][data-k="${c.sections.length - 1}"]`);
+      return;
+    }
+    const del = ev.target.closest("[data-secdel]");
+    if (del) {
+      const i = +del.dataset.secdel, k = +del.dataset.k, c = S.courses[i];
+      if (c.sections.length <= 2) return;
+      c.sections.splice(k, 1);
+      const p = SEC_LETTERS.indexOf(c.pref || "-");      // a preference follows its section, or goes with it
+      if (p === k) c.pref = "";
+      else if (p > k) c.pref = SEC_LETTERS[p - 1];
+      sectionsChanged(c, `${short(c)}: removed a section`, `[data-secadd="${i}"]`);
+      return;
+    }
     const ps = ev.target.closest("[data-prefset]");
     if (ps) {
       const c = S.courses[+ps.dataset.prefset];
@@ -105,7 +139,8 @@ function wire() {
   $("#addCourse").addEventListener("click", () => {
     if (S.courses.length >= D.limits.max_courses) return;
     const n = S.courses.length + 1;
-    S.courses.push({ name: `Course ${n}`, short: "", lecturer: "", group: "", room: "", pref: "", col: freeColour() });
+    S.courses.push({ name: `Course ${n}`, short: "", lecturer: "", group: "", room: "", pref: "", col: freeColour(),
+      ...(S.mode === "custom" ? { sections: S.options.map((o) => [o[0], +o[1]]) } : {}) });   // the first two: the current slots
     renderCourses();
     edited("Added a course");
     openDrawer(S.courses.length - 1, $("#addCourse"));
@@ -140,7 +175,9 @@ function wire() {
   });
   for (const b of [0, 1]) {
     $("#opt" + b).addEventListener("change", (ev) => {
+      const before = S.options.map((o) => [...o]);
       S.options[b] = ev.target.value.split("|").map((v, i) => (i ? +v : v));
+      followOptions(before);                           // Custom timetable: sections that matched the slot follow it
       renderCourses();
       edited(`Slot ${b ? "B" : "A"} is now ${slotName(S.options[b])}`);
     });
@@ -205,8 +242,10 @@ function wire() {
   }
 }
 
+// Custom timetable: every course starts with two sections, the default Slot A and Slot B
 function blankCourses(n) {
-  return Array.from({ length: n }, (_, i) => ({ name: `Course ${i + 1}`, short: "", lecturer: "", group: "", room: "", pref: "", col: i }));
+  return Array.from({ length: n }, (_, i) => ({ name: `Course ${i + 1}`, short: "", lecturer: "", group: "", room: "", pref: "", col: i,
+    sections: D.options.map((o) => [o[0], +o[1]]) }));
 }
 
 function loadDefaults(mode = "example") {

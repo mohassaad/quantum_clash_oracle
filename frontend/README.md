@@ -74,6 +74,18 @@ leaves room at the bottom so nothing is covered.
   the simulator once by itself, on the first load, when the example is not already embedded.
 - Above the grid: *New shots* (run the simulator again with new random shots) and *Replay* (play
   Grover's rounds on the timetable again).
+- **Sections (Custom timetable only)**: in a course's drawer, a *Sections* list gives the course its
+  own 2 to 4 sections, each a day and a slot (the first two start as the current Slot A and B, and
+  follow them while unchanged); *+ Add section* / *Remove*, and the preference picks one of them
+  (A to D). Each course then uses ceil(log2 K) qubits (K = its sections), the oracle
+  (`backend/multislot.py`) marks plans whose chosen sections never put two clashing courses at the
+  same day and slot, rejects the unused code of a 3-section course, and checks the preferences; the
+  plan is the courses' codes side by side, shown as section letters ("CBA"). Results, the timetable,
+  the plan switcher, Replay, the Circuit section and Analysis all follow. The 16-qubit cap holds:
+  over it, *Run on simulator* waits and says how many qubits the sections and checkers need. *Our
+  example* never has sections (2 slots per course, exactly as before), and switching to it or
+  pressing *Reset* brings back the 2-slot setup. A custom setup whose courses all keep the two
+  global slots is solved exactly like before.
 - **Plan switcher** (‹ › and a dropdown, valid plans first: "0110 · valid", "0000 · 3 clashes"),
   the position as "1/16" with a small ✓ or ✕ (the clashes in its tooltip), *How to read* (a tooltip
   explaining the threads and bars) and a *View* filter (everyone, one group, lecturer or room).
@@ -201,7 +213,7 @@ switch) turns it off or on; the choice is remembered in your browser.
 | `static/js/01-core.js` … `07-events.js` | The page logic, split by job and loaded in order as deferred classic scripts that share one scope: 01 state and live suggestions, 02 helpers and solving, 03 course chips and drawer, 04 result, timetable and charts, 05 Circuit section, viewer and real-hardware runs, 06 theme, sidebar and one-page navigation (scroll-spy, hash, phone pill), 07 event wiring and start-up |
 | `static/field.js` | The animated background (electricity flowing through a faint circuit board), loaded after the page logic |
 | `templates/_logo.svg` | The animated logo: three electron orbits around a timetable grid. Inlined in the page header (follows the theme) and served as `/logo.svg` (also the browser-tab icon) |
-| `tests/` | `test_frontend.py` (logic), `test_app.py` (API), `test_frontend_v2.py` (new features), `test_hardware_jobs.py` (real-hardware path with fake IBM objects), `test_tile_colours.py` (tile contrast), `test_manual_runs.py` (manual runs; its browser check, `browser/no_autorun.js`, needs Node.js with Playwright and is skipped otherwise) |
+| `tests/` | `test_frontend.py` (logic), `test_app.py` (API), `test_frontend_v2.py` (new features), `test_hardware_jobs.py` (real-hardware path with fake IBM objects), `test_tile_colours.py` (tile contrast), `test_manual_runs.py` (manual runs; its browser check, `browser/no_autorun.js`, needs Node.js with Playwright and is skipped otherwise), `test_sections_api.py` and `test_sections_ui.py` (each course's own sections in Custom timetable; the UI check runs `browser/sections.js`) |
 
 ## API
 
