@@ -11,7 +11,8 @@ const FIELDS = ["name", "short", "lecturer", "group", "room"];
 let D = null;                 // defaults from the server (days, slots, limits, colours)
 let R = null, prevR = null;   // what is shown (may be a local preview) and the previous server result
 let lastFinal = null;         // the latest result from the server
-let reqId = 0, timer = null, editNote = "", ctl = null, firstFinal = true;
+let reqId = 0, editNote = "", ctl = null, firstFinal = true;
+const EDITS = [];             // notes for the edits made since the last run (shown in "What changed")
 const CACHE = new Map();      // problem (payload JSON) -> server result, so going back is instant
 const LAZY = { results: null, curves: new Map(), circuits: new Map() };
 const S = { mode: "example", courses: [], options: [], disabled: [], extra: [], autoRounds: true, rounds: 2,
@@ -127,9 +128,9 @@ function acPick(k) {
   if (f === "name") {
     c._filledFrom = null;
     renderRulePickers();
-    if (!maybeAutofill(i)) solve(`${short(c)}: picked course ${it.value}`);
+    if (!maybeAutofill(i)) edited(`${short(c)}: picked course ${it.value}`);
   } else {
-    solve(`${short(c)}: ${FIELD_LABEL[f]} set to ${it.value}`);
+    edited(`${short(c)}: ${FIELD_LABEL[f]} set to ${it.value}`);
   }
   remember(i);
 }
@@ -200,6 +201,6 @@ function maybeAutofill(i) {
     note.hidden = false;
   }
   renderRulePickers();
-  solve(`Filled ${short(c)} from the saved course ${k.name}`);
+  edited(`Filled ${short(c)} from the saved course ${k.name}`);
   return true;
 }

@@ -81,7 +81,7 @@ function renderBits(bits) {
   want.forEach((ch, k) => {
     const d = have[k];
     d.style.setProperty("--d", `${Math.min(k, 6) * 8}ms`);           // small stagger: the last digit ends by 248 ms
-    d.style.setProperty("--c", `var(--d${(S.courses[k]?.col ?? k) % 6})`);   // each digit in its course's colour
+    d.style.setProperty("--c", `var(--d${rcol(k)})`);   // each digit in its course's colour
     d.style.setProperty("--b", ch === "1" ? 1 : ch === "?" ? 2 : 0);
   });
   if (first || reduceMotion.matches) return;
@@ -267,7 +267,7 @@ const TILE_ICON = {
     const tip = [e.name, [e.room, e.lecturer, e.group].filter(Boolean).join(" · "),
       prob === null ? "" : `${share} of Grover's shots put ${e.short} in slot ${"AB"[bit]}`, ...why].filter(Boolean).join("\n");
     const glyph = why.length ? TILE_ICON.clash : /\blab\b/i.test(`${e.name} ${e.room}`) ? TILE_ICON.lab : TILE_ICON.lecture;
-    return `<div class="class tile${why.length ? " bad" : ""}" data-q="${e.i}" tabindex="0" style="--c:${color(e.i)};${tileVars(e.i)}${prob === null ? "" : `;--p:${prob.toFixed(3)}`}" title="${esc(tip)}">
+    return `<div class="class tile${why.length ? " bad" : ""}" data-q="${e.i}" tabindex="0" style="--c:${rcolor(e.i)};${tileVars(e.i)}${prob === null ? "" : `;--p:${prob.toFixed(3)}`}" title="${esc(tip)}">
       <span class="thead">${glyph}<b>${esc(e.name)}</b><button type="button" class="tmore" data-tile-edit="${e.i}" aria-label="Edit ${esc(e.short || e.name)}" title="Edit ${esc(e.short || e.name)}">${TILE_ICON.more}</button></span>
       <i>${why.length ? `<span class="tclash">Clash</span> ` : ""}${esc(e.room || who || "")}</i>
       <span class="trow"><span class="tket" aria-label="qubit value">|${bit}⟩</span>${prob === null ? "" : `<span class="pbar" aria-hidden="true"><span></span></span><span class="pnum" title="${share} of Grover's shots put this course here">${share}</span>`}</span></div>`;
@@ -461,7 +461,7 @@ function hookThreads(wrap) {
       g.classList.toggle("lit", on);
       if (on) {
         rel.add(+g.dataset.a); rel.add(+g.dataset.b);
-        g.style.setProperty("--tc", color(+g.dataset.a === q ? +g.dataset.b : +g.dataset.a));   // where the line goes
+        g.style.setProperty("--tc", rcolor(+g.dataset.a === q ? +g.dataset.b : +g.dataset.a));   // where the line goes
       } else g.style.removeProperty("--tc");
     });
     wrap.querySelectorAll(".class").forEach((t) => t.classList.toggle("rel", t.dataset.q !== undefined && rel.has(+t.dataset.q)));

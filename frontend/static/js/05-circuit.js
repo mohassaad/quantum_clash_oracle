@@ -19,7 +19,7 @@ async function loadCircStats() {
   if (CIRC.stats.has(key)) { renderCircStats(CIRC.stats.get(key)); return; }
   $("#circStats").classList.add("redrawing");
   try {
-    const st = await (await post("/api/circuit/stats", payload())).json();
+    const st = await (await post("/api/circuit/stats", JSON.parse(r._k || runKey()))).json();   // the circuit shown: the last run's
     CIRC.stats.set(key, st);
     if (R === r) renderCircStats(st);
   } catch (e) { if (R === r) { $("#circStats").classList.remove("redrawing"); $("#circLede").textContent = e.message; } }
@@ -136,16 +136,17 @@ function wireViewer() {
 async function hwAvailability() {
   if (!HWA) {
     try { HWA = await (await fetch("/api/hardware")).json(); }
-    catch (e) { HWA = { available: false, message: "Could not ask the server whether real hardware is set up.", max_qubits: 5, max_shots: 1000 }; }
+    catch (e) { HWA = { available: false, message: "Could not ask the server whether real hardware is set up.", max_qubits: 7, max_shots: 1000 }; }
   }
   return HWA;
 }
 
-// The "Run on a real IBM quantum computer" button (Circuit header and Analysis). Disabled, with
-// the reason, when the server has no IBM credentials or the circuit needs more than 5 qubits.
+// The "Run on IBM quantum computer" buttons (Timetable section and Circuit header). Disabled, with
+// the reason, when the server has no IBM credentials or the current setup needs more qubits than
+// the server allows. They follow the setup being edited, not the last result.
 const IBM = { confirm: null };
 function ibmState() {
-  const a = HWA, r = lastFinal, busy = hwJob && !["done", "error"].includes(hwJob.status);
+  const a = HWA, d = draft(), busy = hwJob && !["done", "error"].includes(hwJob.status);
   if (busy) return { ok: false, label: `Job ${hwJob.status} on ${hwJob.backend || "IBM"}…`, why: "You can keep working; the result appears in Analysis." };
   if (!a) return { ok: false, why: "Checking IBM access…" };
   if (!a.available) {
@@ -153,11 +154,12 @@ function ibmState() {
       ? "Disabled: IBM_QUANTUM_TOKEN and IBM_QUANTUM_CRN are not set on the server."
       : `Disabled: ${a.message}` };
   }
-  if (!r) return { ok: false, why: "Waiting for the first result…" };
-  if (r.qubits > a.max_qubits) return { ok: false, why: `Needs ${r.qubits} qubits: the free plan and today's chips limit this to ${a.max_qubits} qubits.` };
-  if (!r.valid.length) return { ok: false, why: "No plan obeys every rule, so there is nothing to search for." };
-  if (!r.rules.some((x) => x.on) && !nPrefs(r)) return { ok: false, why: "No rules or preferences: nothing to search for." };
-  return { ok: true, why: `${r.qubits} qubits, ${Math.min(S.shots, a.max_shots)} shots.` };
+  if (!d) return { ok: false, why: "Waiting for the first result…" };
+  if (!setupCheck().ok) return { ok: false, why: `Disabled: ${setupCheck().why}` };
+  if (d.qubits > a.max_qubits) return { ok: false, why: `Needs ${d.qubits} qubits: the free plan and today's chips limit this to ${a.max_qubits} qubits.` };
+  if (!d.valid.length) return { ok: false, why: "No plan obeys every rule, so there is nothing to search for." };
+  if (!d.rules.some((x) => x.on) && !nPrefs(d)) return { ok: false, why: "No rules or preferences: nothing to search for." };
+  return { ok: true, why: `${d.qubits} qubits, ${Math.min(S.shots, a.max_shots)} shots.${outdated() ? " The simulator runs first, so the two can be compared." : ""}` };
 }
 
 function renderIbm() {
@@ -168,37 +170,101 @@ function renderIbm() {
     : `<span class="ibm-state busy">${esc(j.status)}</span>`;
   for (const id of ["ibmCircuit", "ibmTimetable"]) {
     const box = document.getElementById(id);
-    if (IBM.confirm === id && st.ok) {
+    if (IBM.confirm === id && st.ok && !RUN.busy) {
       box.innerHTML = `<span class="ibm-confirm" role="group" aria-label="Confirm the real-hardware run">This uses your free IBM minutes. Run?
         <button type="button" class="btn primary" data-ibm-yes>Run</button><button type="button" class="link" data-ibm-no>Cancel</button></span>`;
       continue;
     }
-    box.innerHTML = `<button type="button" class="btn ibm-btn" data-ibm-run aria-disabled="${!st.ok}" title="${esc(st.why)}"
-        aria-describedby="${id}-why">${esc(st.label || "Run on a real IBM quantum computer")}</button><span class="sr" id="${id}-why">${esc(st.why)}</span>${state}`;
+    const loading = RUN.busy === "ibm" && RUN.from === id;
+    const off = !st.ok || !!RUN.busy;                    // a run is out: both run buttons wait for it
+    const label = loading ? "Sending to IBM…" : st.label || "Run on IBM quantum computer";
+    box.innerHTML = `<button type="button" class="btn ibm-btn${loading ? " loading" : ""}" data-ibm-run aria-disabled="${off}" aria-busy="${loading}"
+        title="${esc(st.why)}" aria-describedby="${id}-why">${esc(label)}</button><span class="sr" id="${id}-why">${esc(st.why)}</span>${state}`;
   }
 }
 
-function renderRunStep() { renderIbm(); }
+// "Run on simulator" (primary) next to the IBM button: disabled while a run is out or the setup can't run
+function renderRunButtons() {
+  const b = $("#runSim"), chk = setupCheck(), loading = RUN.busy === "sim";
+  b.disabled = !!RUN.busy || !chk.ok;
+  b.classList.toggle("loading", loading);
+  b.setAttribute("aria-busy", loading);
+  b.textContent = loading ? "Running…" : "Run on simulator";
+  b.title = RUN.busy ? "A run is in progress" : chk.why;
+  renderIbm();
+}
 
+function renderRunStep() { renderRunButtons(); }
 
-async function runHardware() {
+// ---------------------------------------------------------------- real-chip reliability (a calculation)
+// The CNOT count after compiling (the same numbers as the resource ledger and the Circuit section)
+// and estimated_success = ideal Grover success x (1 - 0.005) ^ CNOTs, from /api/circuit/stats.
+// Updated live while the setup is edited; never blocks a run.
+const EST = { timer: 0, ctl: null, cache: new Map() };
+function scheduleEstimate() {
+  clearTimeout(EST.timer);
+  EST.timer = setTimeout(loadEstimate, 200);
+}
+
+async function loadEstimate() {
+  const body = payload(), k = JSON.stringify({ ...body, seed: 0, shots: 0, show_fixed: false });   // the circuit only
+  if (EST.cache.has(k)) { renderEstimate(EST.cache.get(k)); return; }
+  const d = draft();
+  if (!setupCheck().ok || !d) { renderEstimate(null); return; }
+  if (!d.rules.some((r) => r.on) && !nPrefs(d)) { renderEstimate({ none: "No rules or preferences yet, so there is no circuit to estimate." }); return; }
+  EST.ctl?.abort();
+  EST.ctl = new AbortController();
+  try {
+    const r = await fetch("/api/circuit/stats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: EST.ctl.signal });
+    const st = await r.json();
+    if (!r.ok) { renderEstimate({ none: st.error || "No estimate for this setup." }); return; }
+    EST.cache.set(k, st);
+    if (JSON.stringify({ ...payload(), seed: 0, shots: 0, show_fixed: false }) === k) renderEstimate(st);
+  } catch (e) { if (e.name !== "AbortError") renderEstimate(null); }
+}
+
+function renderEstimate(st) {
+  const box = $("#hwNote");
+  if (!st) { box.hidden = true; return; }
+  box.hidden = false;
+  if (st.none) { box.innerHTML = `<span class="hwn-text">${esc(st.none)}</span>`; return; }
+  const e = st.estimate, over = st.qubits > 5 && st.qubits <= st.hardware_limit;
+  box.dataset.level = e.level;
+  box.innerHTML = `<span class="hwn-chip ${e.level}" title="${esc(`Real chip: ${e.label}`)}">${esc(e.label)}</span>`
+    // 6-7 qubits can run, with a warning: more qubits, more gates, a weaker answer from the chip
+    + (over ? `<span class="hwn-chip noisy" title="${esc(`${st.qubits} qubits: the run is allowed, but expect a noisier answer than at 5 qubits or fewer`)}">${st.qubits} qubits</span>` : "")
+    + `<span class="hwn-text">Real chip ≈ <b>${Math.round(100 * e.value)}%</b> valid · <b>${e.cnots}</b> CNOTs`
+    + (st.qubits > st.hardware_limit ? ` · ${st.qubits} qubits, over the IBM limit of ${st.hardware_limit}` : "")
+    + ` · <i>rough estimate, assumes 0.5% error per two-qubit gate</i></span>`
+    + `<button type="button" class="link hwn-why" aria-expanded="false" aria-controls="hwWhy">Why?</button>`;
+}
+
+async function runHardware(from) {
   IBM.confirm = null;
   const a = await hwAvailability();
-  if (!a.available || !ibmState().ok) { renderIbm(); return; }
-  const r = lastFinal;
-  const sim = { counts: r.counts, success_rate: r.success_rate, shots: r.shots, valid: r.valid };
+  if (!a.available || !ibmState().ok || RUN.busy) { renderIbm(); return; }
+  RUN.busy = "ibm"; RUN.from = from || "ibmTimetable";
+  renderRunButtons();
   try {
-    const job = await (await post("/api/hardware/run", { ...JSON.parse(r._k || JSON.stringify(payload())), hw_shots: Math.min(S.shots, a.max_shots) })).json();
-    if (job.status === "unavailable") { HWA = { ...a, available: false, message: job.message }; toast("Real hardware is not set up on this server"); renderIbm(); return; }
-    hwJob = { ...job, sim, n: r.courses.length };
-    toast("Sending the job to IBM Quantum…");
-    pollHw();
-  } catch (e) {
-    hwJob = { status: "error", message: e.message, sim };
-    toast(esc(e.message));
+    // the chip's counts are compared with the simulator's for the same setup: run the simulator first if edited
+    if (outdated() && !(await simulate())) return;
+    const r = lastFinal;
+    const sim = { counts: r.counts, success_rate: r.success_rate, shots: r.shots, valid: r.valid };
+    try {
+      const job = await (await post("/api/hardware/run", { ...JSON.parse(r._k || runKey()), hw_shots: Math.min(S.shots, a.max_shots) })).json();
+      if (job.status === "unavailable") { HWA = { ...a, available: false, message: job.message }; toast("Real hardware is not set up on this server"); return; }
+      hwJob = { ...job, sim, n: r.courses.length };
+      toast("Sending the job to IBM Quantum…");
+      pollHw();
+    } catch (e) {
+      hwJob = { status: "error", message: e.message, sim };
+      toast(esc(e.message));
+    }
+    renderHwJob();
+  } finally {
+    RUN.busy = null; RUN.from = null;
+    renderRunButtons();
   }
-  renderHwJob();
-  renderIbm();
 }
 
 function pollHw() {

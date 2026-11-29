@@ -12,7 +12,7 @@ function wire() {
       if (t.dataset.f === "name" && c._filledFrom && c._filledFrom !== lc(t.value)) c._filledFrom = null;
       if (t.dataset.f === "name" || t.dataset.f === "short") { renderRulePickers(); renderChips(); $("#drawerTitle").textContent = short(c); }
       if (t.matches("[data-ac]")) acUpdate(t);           // live suggestions on every keystroke
-      solve(`Edited ${short(c)}`);
+      edited(`Edited ${short(c)}`);
     }
   });
   $("#drawerBody").addEventListener("focusin", (ev) => { if (ev.target.matches("[data-ac]")) acUpdate(ev.target); });
@@ -36,7 +36,7 @@ function wire() {
       const c = S.courses[+ps.dataset.prefset];
       c.pref = ps.dataset.v;
       ps.parentElement.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b === ps));
-      solve(c.pref ? `${short(c)} now prefers slot ${c.pref}` : `${short(c)} has no preference`);
+      edited(c.pref ? `${short(c)} now prefers slot ${c.pref}` : `${short(c)} has no preference`);
       return;
     }
     const b = ev.target.closest("[data-del]");
@@ -48,7 +48,7 @@ function wire() {
       const name = c.name;
       c._undo = null;
       renderCourses();
-      solve(`Undid the fill for ${name}`);
+      edited(`Undid the fill for ${name}`);
     }
   });
   $("#courses").addEventListener("click", (ev) => {
@@ -63,7 +63,12 @@ function wire() {
   });
   $("#timetable").addEventListener("click", (ev) => {
     const more = ev.target.closest("[data-tile-edit]");          // "..." on a tile: the course's drawer, like the chip's pencil
-    if (more) { openDrawer(+more.dataset.tileEdit, more); return; }
+    if (more) {                                     // the tile is the run's course: find it in the current setup
+      const c = R?._src?.[+more.dataset.tileEdit], i = c ? S.courses.indexOf(c) : +more.dataset.tileEdit;
+      if (i < 0) toast("This course was removed. Press <b>Run on simulator</b> to update the timetable");
+      else openDrawer(i, more);
+      return;
+    }
     placePicked(ev.target.closest("td[data-cell]"));
   });
   $("#timetable").addEventListener("keydown", (ev) => {
@@ -86,7 +91,7 @@ function wire() {
     ev.preventDefault();
     const i = +h.dataset.drag, name = short(S.courses[i]);
     if (moveCourse(i, i + d)) {
-      renderCourses(); solve(`Moved ${name} to position ${i + d + 1}`);
+      renderCourses(); edited(`Moved ${name} to position ${i + d + 1}`);
       document.querySelector(`[data-drag="${i + d}"]`)?.focus();
     }
   });
@@ -102,7 +107,7 @@ function wire() {
     const n = S.courses.length + 1;
     S.courses.push({ name: `Course ${n}`, short: "", lecturer: "", group: "", room: "", pref: "", col: freeColour() });
     renderCourses();
-    solve("Added a course");
+    edited("Added a course");
     openDrawer(S.courses.length - 1, $("#addCourse"));
     setTimeout(() => $("#drawerBody input.name")?.select(), 40);
   });
@@ -110,17 +115,14 @@ function wire() {
     const b = ev.target.closest("[data-rule]");
     if (!b) return;
     const pair = b.dataset.rule.split("-").map(Number), k = b.dataset.rule;
-    const rule = R.rules.find((r) => key(r.pair) === k);
     const label = b.querySelector("b").textContent.trim();
-    if (b.dataset.src === "custom") {
+    if (b.dataset.src === "custom") {               // the setup changes; the result shown stays as it was run
       S.extra = S.extra.filter((p) => key(p) !== k);
-      R.rules = R.rules.filter((r) => key(r.pair) !== k);
-      renderRules(); solve(`Deleted rule ${label}`);
+      edited(`Deleted rule ${label}`);
     } else {
       const off = S.disabled.some((p) => key(p) === k);
       S.disabled = off ? S.disabled.filter((p) => key(p) !== k) : [...S.disabled, pair];
-      if (rule) rule.on = off;
-      renderRules(); solve(`Switched rule ${label} ${off ? "on" : "off"}`);
+      edited(`Switched rule ${label} ${off ? "on" : "off"}`);
     }
   };
   $("#rules").addEventListener("click", onRuleClick);
@@ -132,15 +134,15 @@ function wire() {
     const k = key([a, b]);
     const label = `${short(S.courses[a])} ≠ ${short(S.courses[b])}`;
     if (S.disabled.some((p) => key(p) === k)) S.disabled = S.disabled.filter((p) => key(p) !== k);
-    else if (R && R.rules.some((r) => key(r.pair) === k && r.on)) { solve(`Rule ${label} already exists`); return; }
+    else if (localRules().some((r) => key(r.pair) === k && r.on)) { toast(`Rule ${esc(label)} already exists`); return; }
     else if (!S.extra.some((p) => key(p) === k)) S.extra.push([a, b]);
-    solve(`Added rule ${label}`);
+    edited(`Added rule ${label}`);
   });
   for (const b of [0, 1]) {
     $("#opt" + b).addEventListener("change", (ev) => {
       S.options[b] = ev.target.value.split("|").map((v, i) => (i ? +v : v));
       renderCourses();
-      solve(`Slot ${b ? "B" : "A"} is now ${slotName(S.options[b])}`);
+      edited(`Slot ${b ? "B" : "A"} is now ${slotName(S.options[b])}`);
     });
   }
   const setRounds = (auto) => {
@@ -149,17 +151,22 @@ function wire() {
     $("#roundsManual").setAttribute("aria-pressed", !auto);
     $("#stepper").hidden = auto;
     if (!auto && R && R.best_rounds !== null) { S.rounds = R.rounds; $("#rVal").textContent = S.rounds; }
-    solve(auto ? "Using the best number of rounds" : `Using ${S.rounds} rounds`);
+    edited(auto ? "Using the best number of rounds" : `Using ${S.rounds} rounds`);
   };
   $("#roundsAuto").addEventListener("click", () => setRounds(true));
   $("#roundsManual").addEventListener("click", () => setRounds(false));
-  const bump = (d) => { S.rounds = Math.max(0, Math.min(12, S.rounds + d)); $("#rVal").textContent = S.rounds; solve(`Using ${S.rounds} rounds`); };
+  const bump = (d) => { S.rounds = Math.max(0, Math.min(12, S.rounds + d)); $("#rVal").textContent = S.rounds; edited(`Using ${S.rounds} rounds`); };
   $("#rMinus").addEventListener("click", () => bump(-1));
   $("#rPlus").addEventListener("click", () => bump(1));
-  $("#shots").addEventListener("change", (ev) => { S.shots = +ev.target.value; solve(`${S.shots} shots`); });
-  $("#resample").addEventListener("click", () => { S.seed += 1; solve("Ran the simulation again with new random samples"); });
+  $("#shots").addEventListener("change", (ev) => { S.shots = +ev.target.value; edited(`${S.shots} shots`); });
+  $("#resample").addEventListener("click", () => {          // a run, as before: same setup, new random shots
+    if (RUN.busy || !setupCheck().ok) return;
+    S.seed += 1;
+    runSim("Ran the simulation again with new random samples");
+  });
+  $("#runSim").addEventListener("click", () => runSim());
   $("#replay").addEventListener("click", replayRounds);
-  $("#showFixed").addEventListener("change", (ev) => { S.showFixed = ev.target.checked; solve(S.showFixed ? "Showing the other classes" : "Hiding the other classes"); });
+  $("#showFixed").addEventListener("change", (ev) => { S.showFixed = ev.target.checked; edited(S.showFixed ? "Showing the other classes" : "Hiding the other classes"); });
   $("#view").addEventListener("change", (ev) => { S.view = ev.target.value; renderTimetable(); });
   $("#plans").addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-step]");
@@ -170,8 +177,8 @@ function wire() {
   });
   $("#plans").addEventListener("change", (ev) => { if (ev.target.id === "planSel") showPlan(ev.target.value); });
   $("#plans").addEventListener("click", (ev) => { if (ev.target.closest("[data-back]")) { S.shown = null; renderTimetable(); } });
-  $("#reset").addEventListener("click", () => { loadDefaults(S.mode); solve(S.mode === "custom" ? "Started a new custom timetable" : "Reset to the example"); });
-  const setMode = (mode) => { loadDefaults(mode); solve(mode === "custom" ? "Started a custom timetable" : "Back to our example"); };
+  $("#reset").addEventListener("click", () => { loadDefaults(S.mode); edited(S.mode === "custom" ? "Started a new custom timetable" : "Reset to the example"); });
+  const setMode = (mode) => { loadDefaults(mode); edited(mode === "custom" ? "Started a custom timetable" : "Back to our example"); };
   $("#modeExample").addEventListener("click", () => setMode("example"));
   $("#modeCustom").addEventListener("click", () => setMode("custom"));
   $$("[data-cview]").forEach((b) => b.addEventListener("click", () => setCircView(b.dataset.cview)));
@@ -182,13 +189,23 @@ function wire() {
     if (g) openSetup(g, "#ruleA");                      // the clash rules are in the Setup drawer
   });
   $("#setupBtn").addEventListener("click", (ev) => openSetup(ev.currentTarget));
+  // "Why?" next to the real-chip estimate: a short popover (Esc, the button again or a click outside closes it)
+  const why = $("#hwWhy");
+  const setWhy = (open) => {
+    why.hidden = !open;
+    $("#hwNote .hwn-why")?.setAttribute("aria-expanded", open);
+    if (open) why.focus();
+  };
+  $("#hwNote").addEventListener("click", (ev) => { if (ev.target.closest(".hwn-why")) setWhy(why.hidden); });
+  why.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { setWhy(false); $("#hwNote .hwn-why")?.focus(); } });
+  document.addEventListener("pointerdown", (ev) => { if (!why.hidden && !ev.target.closest("#hwWhy, .hwn-why")) setWhy(false); });
   for (const id of ["ibmCircuit", "ibmTimetable"]) {
     document.getElementById(id).addEventListener("click", (ev) => {
       const run = ev.target.closest("[data-ibm-run]");
       if (ev.target.closest("[data-goto-analysis]")) { ev.preventDefault(); $("#realChip").scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth", block: "start" }); return; }
       if (run && run.getAttribute("aria-disabled") === "true") return;      // the reason is in the tooltip
       if (run) { IBM.confirm = id; renderIbm(); document.querySelector(`#${id} [data-ibm-yes]`)?.focus(); }
-      else if (ev.target.closest("[data-ibm-yes]")) runHardware();
+      else if (ev.target.closest("[data-ibm-yes]")) runHardware(id).then(() => document.querySelector(`#${id} [data-ibm-run]`)?.focus());
       else if (ev.target.closest("[data-ibm-no]")) { IBM.confirm = null; renderIbm(); document.querySelector(`#${id} [data-ibm-run]`)?.focus(); }
     });
   }
@@ -244,10 +261,10 @@ async function start() {
     cacheSet(k, boot.result);
     applyResult(boot.result, 0);
   } else {
-    preview();
-    runSolve();
+    runSim();                               // the one automatic run: on the first load, so the page isn't empty
   }
   renderRunStep();
+  scheduleEstimate();                       // the real-chip estimate for this setup (a calculation, not a run)
   hwAvailability().then(renderIbm);                  // can this server reach IBM? (never shows the token)
 }
 
