@@ -12,7 +12,7 @@ function applyTheme(t, remember) {
   if (remember) { try { localStorage.setItem(THEME_KEY, t); } catch (e) { /* private mode: not remembered */ } }
   syncThemeToggle();
   $("#themeColor")?.setAttribute("content", t === "dark" ? "#060914" : "#f6f4ee");
-  if (TAB.idx === 1 && R && !R.pending) showCircuit();          // the circuit has a drawing per theme
+  if (TAB.near?.[1] && R && !R.pending) showCircuit();          // the circuit has a drawing per theme
 }
 
 function syncThemeToggle() {
@@ -194,11 +194,12 @@ function buildLensMap(w, h) {
 // #analysis; replaceState, so no history entry per scroll), and a click scrolls to the section.
 const SECTIONS = ["timetable", "circuit", "analysis"];
 
-function initTabs(onChange) {
+function initTabs(onNear) {
   const bar = $("#tabbar"), pos = $("#lensPos"), list = $("#secNav");
   TAB.tabs = [...bar.querySelectorAll(".tb-tab")];
   TAB.panels = TAB.tabs.map((t) => document.getElementById(t.getAttribute("aria-controls")));
-  TAB.onChange = onChange;
+  TAB.onNear = onNear;                 // draw a section's heavy content (circuit, charts) when it gets near
+  TAB.near = TAB.panels.map((_, i) => i === 0);
   TAB.idx = -1;
   const fromHash = SECTIONS.indexOf(location.hash.slice(1));     // read before the first mark() rewrites it
   // the lens and its refraction map only exist in the phone pill; measure when that layout is active
@@ -235,7 +236,13 @@ function initTabs(onChange) {
     moveTo(i, animate);
     const hash = `#${SECTIONS[i]}`;
     if (location.hash !== hash) history.replaceState(null, "", hash);
-    TAB.onChange?.(i);
+    // its "1" badge clears once the section has been in view for about a second
+    clearTimeout(TAB.dwell);
+    TAB.dwell = setTimeout(() => {
+      if (TAB.idx !== i) return;
+      clearBadge(i);
+      if (i === 1 && R && !R.pending) seenCircuit = R.circuit?.keys.dark ?? null;
+    }, 1000);
   };
 
   // go to a section: smooth scroll (instant with reduced motion); the target stays selected meanwhile
@@ -260,6 +267,15 @@ function initTabs(onChange) {
     spy();
   }, { rootMargin: "-45% 0px -55% 0px", threshold: 0 });
   TAB.panels.forEach((p) => io.observe(p));
+  // near the viewport (a screen ahead): draw the circuit and the Analysis charts only then
+  const nearIo = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const i = TAB.panels.indexOf(e.target), was = TAB.near[i];
+      TAB.near[i] = e.isIntersecting;
+      if (e.isIntersecting && !was) TAB.onNear?.(i);
+    }
+  }, { rootMargin: "100% 0px 100% 0px", threshold: 0 });
+  TAB.panels.forEach((p) => nearIo.observe(p));
 
   TAB.tabs.forEach((t, k) => t.addEventListener("click", () => TAB.select(k)));
   // keyboard: arrow keys move between the items (roving focus); Enter or Space scrolls (a click)
