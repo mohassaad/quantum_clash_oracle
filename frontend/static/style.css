@@ -368,9 +368,6 @@ table.data{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-num
 .switcher select{font-family:var(--mono);font-size:13px;max-width:100%}
 .btn.icon{width:34px;padding:0;font-size:20px;line-height:1}
 .switcher .pos{margin:0 0 0 6px;font-family:var(--mono)}
-.planclash{font-size:13.5px;color:var(--ink2);margin:8px 0 0}
-.planclash.bad{color:var(--bad)}
-.planclash b{font-family:var(--mono);font-weight:500}
 
 /* drag handle, drag ghost, drop targets, drop question */
 .handle{flex:none;width:22px;height:34px;display:grid;place-items:center;background:none;border:0;padding:0;color:var(--faint);cursor:grab;touch-action:none;border-radius:3px}
@@ -499,8 +496,7 @@ html{scroll-padding-bottom:var(--reserve)}
 .ttbar .plans{margin:0;flex:1 1 auto;min-width:0}
 .ttbar .switcher{flex-wrap:nowrap;min-width:0}
 .ttbar .switcher select{max-width:330px}
-.ttbar .planclash{margin:0 0 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:13px}
-.ttbar .view span{font-size:12px}
+.ttbar .ttbar .view span{font-size:12px}
 .ttbar .view select{max-width:170px}
 .week th{padding:6px 8px}
 .week td{height:auto;padding:4px 6px}
@@ -646,3 +642,10 @@ table.week{height:auto}
 .class b{font-size:12px}
 .class i{font-size:11px}
 .optmark{font-size:9.5px;margin:0 0 1px;letter-spacing:.07em}
+
+/* plan position "1/16" with a small mark */
+.switcher .pos{margin:0 0 0 6px;font:500 12.5px var(--mono);color:var(--mute)}
+.planmark{display:inline-grid;place-items:center;width:18px;height:18px;margin-left:2px;border-radius:50%;font:600 11px/1 var(--sans);cursor:help}
+.planmark.ok{color:var(--accent);background:var(--accent-soft)}
+.planmark.bad{color:var(--bad);background:var(--bad-soft)}
+.ttbar .switcher select{max-width:190px}

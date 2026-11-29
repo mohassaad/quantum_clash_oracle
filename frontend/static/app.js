@@ -863,8 +863,8 @@ function planOrder() {
 function renderPlanSwitcher(plan, clashes, entries) {
   const order = planOrder(), at = order.indexOf(plan);
   const label = (p) => {
-    const c = (R.plans[p] || []).length, shots = R.counts[p] ? ` · ${R.counts[p]} shots` : "";
-    return `${p} · ${R.valid.includes(p) ? "valid" : c ? `${c} clash${c === 1 ? "" : "es"}` : "breaks a preference"}${p === R.answer ? " · answer" : ""}${shots}`;
+    const c = (R.plans[p] || []).length;
+    return `${p} · ${R.valid.includes(p) ? "valid" : c ? `${c} clash${c === 1 ? "" : "es"}` : "preference not met"}`;
   };
   const nValid = R.valid.length;
   $("#plans").innerHTML = `
@@ -875,11 +875,15 @@ function renderPlanSwitcher(plan, clashes, entries) {
         <optgroup label="Not valid (${order.length - nValid})">${order.slice(nValid).map((p) => `<option value="${p}">${esc(label(p))}</option>`).join("")}</optgroup>
       </select>
       <button type="button" class="btn icon" data-step="1" aria-label="Next plan" ${at >= order.length - 1 ? "disabled" : ""}>›</button>
-      <span class="hint pos">${at + 1} of ${order.length}</span>
-      <span class="planclash ${clashes.length ? "bad" : ""}" title="${esc(clashes.map(([a, b, why]) => `${entries[a].short}–${entries[b].short}: ${why.join(", ")}`).join("\n"))}">${clashes.length
-        ? `${clashes.length} clash${clashes.length === 1 ? "" : "es"}: ` + clashes.map(([a, b]) => `<b>${esc(entries[a].short)}</b>–<b>${esc(entries[b].short)}</b>`).join(", ")
-        : R.valid.includes(plan) ? "No clashes" : "No clashes · a preference is not met"}</span>
-      ${S.shown && S.shown !== R.answer && R.answer ? `<button type="button" class="link" data-back>Back to Grover's answer</button>` : ""}
+      ${(() => {
+        // position as "1/16" and a small mark; the details are in the tooltip
+        const ok = R.valid.includes(plan);
+        const why = clashes.length ? `${clashes.length} clash${clashes.length === 1 ? "" : "es"}: ` + clashes.map(([a, b, w]) => `${entries[a].short}–${entries[b].short} (${w.join(", ")})`).join("; ")
+          : ok ? "No clashes, every preference met" : "No clashes, but a preference is not met";
+        return `<span class="pos" aria-hidden="true">${at + 1}/${order.length}</span>
+          <span class="planmark ${ok ? "ok" : "bad"}" title="${esc(why)}" role="img" aria-label="Plan ${at + 1} of ${order.length}: ${esc(why)}">${ok ? "✓" : "✕"}</span>`;
+      })()}
+      ${S.shown && S.shown !== R.answer && R.answer ? `<button type="button" class="link" data-back title="Back to Grover's answer">Back to answer</button>` : ""}
     </div>`;
   $("#planSel").value = plan;
 }
