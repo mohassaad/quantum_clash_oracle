@@ -15,6 +15,9 @@ import threading
 from collections import OrderedDict
 from pathlib import Path
 
+from itertools import product
+
+from backend import multislot as ms
 from backend.interference import interference_table
 from backend.rules import FALLBACK_5Q, classical_valid_plans
 
@@ -142,7 +145,9 @@ def parse_problem(data):
     if not 64 <= shots <= 8192:
         raise ProblemError("shots must be between 64 and 8192")
 
-    return {
+    sections, prefs_at = _parse_sections(data, n, options, prefs, prefs_b)
+
+    out = {
         "courses": courses,
         "options": options,
         "prefs": prefs,
@@ -155,7 +160,55 @@ def parse_problem(data):
         "show_fixed": bool(data.get("show_fixed", False)),
         "curve": bool(data.get("curve", True)),       # the page asks for the curve separately (lazy)
     }
+    if sections is not None:                          # only then: the 2-slot problems keep their exact keys
+        out["sections"], out["prefs_at"] = sections, prefs_at
+    return out
 
+
+def _parse_sections(data, n, options, prefs, prefs_b):
+    """Each course's own sections (Custom timetable): [[day, slot], ...], 2 to 4 per course.
+    Returns (None, None) when every course just has the two global slots: the original 2-slot
+    problem, solved exactly as before. Otherwise (sections per course, {course: preferred index})."""
+    raws = [(raw or {}).get("sections") for raw in (data.get("courses") or [])]
+    extra = data.get("prefs_extra") or []
+    if not any(raws) and not extra:
+        return None, None
+    sections = []
+    for i, raw in enumerate(raws):
+        if not raw:
+            sections.append(list(options))
+            continue
+        if not isinstance(raw, list) or not ms.MIN_SECTIONS <= len(raw) <= ms.MAX_SECTIONS:
+            raise ProblemError(f"course {i + 1} needs between {ms.MIN_SECTIONS} and {ms.MAX_SECTIONS} sections")
+        secs = []
+        for s in raw:
+            try:
+                day, slot = str(s[0]), int(s[1])
+            except (TypeError, ValueError, IndexError):
+                raise ProblemError(f"bad section {s!r}")
+            if day not in sw.DAYS or not 1 <= slot <= len(sw.SLOTS):
+                raise ProblemError(f"unknown section time {day} {slot}")
+            secs.append((day, slot))
+        if len(set(secs)) != len(secs):
+            raise ProblemError(f"course {i + 1} lists the same day and slot twice; give each section its own time")
+        sections.append(secs)
+    prefs_at = {q: 0 for q in prefs}
+    prefs_at.update({q: 1 for q in prefs_b})
+    for raw in extra:
+        try:
+            q, k = int(raw[0]), int(raw[1])
+        except (TypeError, ValueError, IndexError):
+            raise ProblemError(f"bad preference {raw!r}")
+        if not 0 <= q < n or not 0 <= k < len(sections[q]):
+            raise ProblemError("a preference refers to a section that does not exist")
+        if q in prefs_at:
+            raise ProblemError("a course can prefer only one section")
+        prefs_at[q] = k
+    if all(secs == list(options) for secs in sections):
+        if any(k > 1 for k in prefs_at.values()):
+            raise ProblemError("a preference refers to a section that does not exist")
+        return None, None                             # the two global slots everywhere: the original problem
+    return sections, dict(sorted(prefs_at.items()))
 
 def active_rules(p):
     """Rules the oracle uses: detected ones the user did not switch off, plus custom ones."""
@@ -188,6 +241,8 @@ def solve_problem(p):
 
 
 def _solve(p):
+    if p.get("sections"):
+        return _solve_multi(p)
     courses, options, prefs, prefs_b = p["courses"], p["options"], p["prefs"], p["prefs_b"]
     n = len(courses)
     rules = active_rules(p)
@@ -262,9 +317,83 @@ def _solve(p):
     }
 
 
+def _solve_multi(p):
+    """Courses with their own 2 to 4 sections (backend/multislot.py). Same result shape as _solve,
+    plus "multislot", "layout" (bits, offset and sections per course) and "n_plans"."""
+    courses, options, secs, prefs_at = p["courses"], p["options"], p["sections"], p["prefs_at"]
+    n = len(courses)
+    rules = active_rules(p)
+    pairs = _on_pairs(rules)
+    names = [c["short"] for c in courses]
+    try:
+        ms.check_size(secs, pairs, prefs_at, api.MAX_QUBITS)
+    except ValueError as e:
+        raise ProblemError(str(e))
+    res = api.solve_multi(secs, pairs, prefs_at, shots=p["shots"], rounds=p["rounds"], seed=p["seed"], names=names)
+    counts = res["counts"]
+    answer = max(counts, key=counts.get) if counts else None
+
+    plans = {}                                        # every real plan (every combination of sections)
+    for choice in product(*(range(len(s)) for s in secs)):
+        entries = tt.place_sections(courses, choice, secs)
+        plans[ms.encode(choice, secs)] = [[i, j, why] for i, j, why in tt.find_clashes(entries)]
+
+    circuit = None
+    specs = {t: circuit_spec(p, pairs, t) for t in THEMES}
+    if specs["dark"]:
+        circuit = {"rounds": specs["dark"]["rounds"], "keys": {}, "one": {}}
+        for t, spec in specs.items():
+            key = drawing.spec_key(spec)
+            drawing.register(key, spec)
+            circuit["keys"][t] = key
+            one = {**spec, "rounds": 1}
+            okey = drawing.spec_key(one)
+            drawing.register(okey, one)
+            circuit["one"][t] = okey
+
+    lay = [{**c, "sections": [list(t) for t in s]} for c, s in zip(res["layout"], secs)]
+    return {
+        "multislot": True,
+        "layout": lay,
+        "n_plans": res["n_plans"],
+        "n_decision": res["n_decision"],
+        "checkers": res["checkers"],
+        "stage": 2 if prefs_at else 1,
+        "courses": [{**c, "color": tt.COLORS[i % len(tt.COLORS)], "prefer": i in prefs_at,
+                     "prefer_slot": "ABCD"[prefs_at[i]] if i in prefs_at else None}
+                    for i, c in enumerate(courses)],
+        "options": [list(o) for o in options],
+        "rules": rules,
+        "prefs": [q for q, k in prefs_at.items() if k == 0],
+        "prefs_b": [q for q, k in prefs_at.items() if k == 1],
+        "prefs_at": [[q, k] for q, k in prefs_at.items()],
+        "qubits": res["qubits"],
+        "n_states": res["n_states"],
+        "classical_checks": res["classical_checks"],
+        "valid": res["valid"],
+        "counts": counts,
+        "answer": answer,
+        "answer_valid": answer in res["valid"] if answer else False,
+        "rounds": res["rounds"],
+        "best_rounds": res["best_rounds"],
+        "success_rate": res["success_rate"],
+        "theory": res["theory"],
+        "random_guess": res["random_guess"],
+        "shots": p["shots"],
+        "suggestions": [{"level": lvl, "text": txt} for lvl, txt in res["suggestions"]],
+        "fixed": [],
+        "plans": plans,
+        "curve": curve_for(p, res) if p["curve"] else None,
+        "circuit": circuit,
+        "key": problem_key(p),
+    }
+
+
 def curve_for(p, res=None):
     """Exact probability of a valid plan after k = 0.. rounds (statevector). Slow-ish, so the page
     loads it lazily (Analysis tab) and it is cached by the oracle it depends on."""
+    if p.get("sections"):
+        return _curve_multi(p)
     n, prefs, prefs_b = len(p["courses"]), p["prefs"], p["prefs_b"]
     pairs = _on_pairs(active_rules(p))
     if not (pairs or prefs or prefs_b):
@@ -287,6 +416,30 @@ def curve_for(p, res=None):
     return CURVE_CACHE.get_or_compute(key, compute)
 
 
+def _curve_multi(p):
+    secs, prefs_at = p["sections"], p["prefs_at"]
+    pairs = _on_pairs(active_rules(p))
+    if not ms.has_constraints(secs, pairs, prefs_at):
+        return None
+    valid, _ = ms.classical_valid_plans(secs, pairs, prefs_at)
+    if not valid:
+        return None
+    from backend.grover import optimal_rounds
+    nd, nc = ms.qubit_count(secs, pairs, prefs_at)
+    best = optimal_rounds(len(valid), 2 ** nd)
+    k = best if p["rounds"] is None else p["rounds"]
+    max_rounds = max(2 * best + 2, k)
+    key = json.dumps(["multi", secs, pairs, sorted(prefs_at.items()), max_rounds], default=list)
+
+    def compute():
+        oracle = ms.make_oracle(secs, pairs, prefs_at)
+        with api.QISKIT_LOCK:
+            rows = interference_table(oracle, max_rounds=max_rounds, n_decision=nd, n_qubits=nd + nc)
+        return [{"k": r["rounds"], "p": round(float(r["p_success"]), 4), "theory": round(float(r["p_theory"]), 4)}
+                for r in rows]
+    return CURVE_CACHE.get_or_compute(key, compute)
+
+
 # Qiskit drawing style per page theme: the original coloured gates in dark, Qiskit's light style on paper
 THEMES = {"dark": {"style": "iqp-dark", "bg": None}, "light": {"style": "iqp", "bg": "#ffffff"}}
 
@@ -294,9 +447,15 @@ THEMES = {"dark": {"style": "iqp-dark", "bg": None}, "light": {"style": "iqp", "
 def circuit_spec(p, pairs=None, theme="dark"):
     """What the full-circuit drawing depends on (shots and seed do not matter; the theme does)."""
     pairs = _on_pairs(active_rules(p)) if pairs is None else pairs
+    look = THEMES.get(theme, THEMES["dark"])
+    if p.get("sections"):
+        if not ms.has_constraints(p["sections"], pairs, p["prefs_at"]):
+            return None
+        return {"multi": True, "sections": [[list(t) for t in s] for s in p["sections"]],
+                "pairs": [list(x) for x in pairs], "prefs_at": [[q, k] for q, k in p["prefs_at"].items()],
+                "rounds": circuit_rounds(p), "style": look["style"], "bg": look["bg"], "fmt": "svg"}
     if not pairs and not p["prefs"] and not p["prefs_b"]:
         return None
-    look = THEMES.get(theme, THEMES["dark"])
     return {"n": len(p["courses"]), "pairs": [list(x) for x in pairs], "prefs": list(p["prefs"]),
             "prefs_b": list(p["prefs_b"]), "rounds": circuit_rounds(p), "style": look["style"], "bg": look["bg"],
             "fmt": "svg"}
@@ -316,6 +475,8 @@ def circuit_rounds(p):
     pairs = _on_pairs(active_rules(p))
     if p["rounds"] is not None:
         return p["rounds"]
+    if p.get("sections"):
+        return ms.best_rounds(p["sections"], pairs, p["prefs_at"])
     valid, _ = classical_valid_plans(pairs, prefer_0=p["prefs"], n_decision=n, prefer_1=p["prefs_b"])
     return optimal_rounds(len(valid), 2 ** n) if valid else 1
 
@@ -329,6 +490,8 @@ def circuit_stats(p):
 
     from backend.grover import diffuser
 
+    if p.get("sections"):
+        return _circuit_stats_multi(p)
     n = len(p["courses"])
     pairs = _on_pairs(active_rules(p))
     try:
@@ -375,6 +538,58 @@ def circuit_stats(p):
     return STATS_CACHE.get_or_compute(key, compute)
 
 
+def _circuit_stats_multi(p):
+    from qiskit import QuantumCircuit, transpile
+
+    from backend.grover import diffuser
+
+    secs, prefs_at, n = p["sections"], p["prefs_at"], len(p["courses"])
+    pairs = _on_pairs(active_rules(p))
+    try:
+        ms.check_size(secs, pairs, prefs_at, api.MAX_QUBITS)
+    except ValueError as e:
+        raise ProblemError(str(e))
+    if not ms.has_constraints(secs, pairs, prefs_at):
+        raise ProblemError("no rule can clash with these sections and there are no preferences: there is no oracle to measure")
+    nd, nc = ms.qubit_count(secs, pairs, prefs_at)
+    rounds, nq = circuit_rounds(p), nd + nc
+    key = problem_key({"multi": secs, "pairs": pairs, "prefs": sorted(prefs_at.items()), "rounds": rounds})
+
+    def ops(qc):
+        c = qc.count_ops()
+        return {"gates": sum(v for g, v in c.items() if g not in ("measure", "barrier")),
+                "cx": c.get("cx", 0), "x": c.get("x", 0)}
+
+    def compute():
+        with api.QISKIT_LOCK:
+            oracle = QuantumCircuit(nq)
+            ms.make_oracle(secs, pairs, prefs_at)(oracle)
+            diff = QuantumCircuit(nq)
+            diffuser(diff, list(range(nd)))
+            full = api.build_multi(secs, pairs, prefs_at, rounds, measure=True)
+            tqc = transpile(full, basis_gates=BASIS_GATES, optimization_level=1, seed_transpiler=7)
+        compiled = tqc.count_ops()
+        n_rule = sum(1 for kind, *_ in ms.checker_plan(secs, pairs, prefs_at) if kind == "rule")
+        return {
+            "qubits": nq, "courses": n, "decision": nd, "checkers": nc, "rounds": rounds,
+            "stages": [
+                {"name": "Start", "detail": f"{nd} Hadamard gates on the courses' {nd} section qubits", "gates": nd, "repeat": 1},
+                {"name": "Oracle", "detail": f"{n_rule} rule checker{'' if n_rule == 1 else 's'} compare the chosen sections' times, "
+                                             + (f"{nc - n_rule} reject an unused section code, " if nc > n_rule else "")
+                                             + "1 multi-controlled Z flips the sign",
+                 "gates": ops(oracle)["gates"], "repeat": rounds},
+                {"name": "Diffuser", "detail": "H, X, multi-controlled Z, X, H on the section qubits",
+                 "gates": ops(diff)["gates"], "repeat": rounds},
+                {"name": "Measure", "detail": f"{nd} measurements: each course's section code", "gates": nd, "repeat": 1},
+            ],
+            "drawn_gates": ops(full)["gates"],
+            "compiled": {"depth": tqc.depth(), "cx": compiled.get("cx", 0),
+                         "gates": sum(v for g, v in compiled.items() if g not in ("measure", "barrier"))},
+        }
+
+    return STATS_CACHE.get_or_compute(key, compute)
+
+
 def circuit_png(p, theme="dark"):
     """The full Grover circuit (H, rounds x (oracle + diffuser), measure), drawn by Qiskit, as PNG bytes."""
     n = len(p["courses"])
@@ -397,6 +612,8 @@ def hardware_run(p, shots=hj.MAX_SHOTS):
     """Submit the problem to a real IBM chip. Never blocks on IBM; poll hardware_jobs.status()."""
     from backend.grover import optimal_rounds
 
+    if p.get("sections"):
+        return _hardware_run_multi(p, shots)
     n, prefs, prefs_b = len(p["courses"]), p["prefs"], p["prefs_b"]
     pairs = _on_pairs(active_rules(p))
     try:
@@ -419,6 +636,41 @@ def hardware_run(p, shots=hj.MAX_SHOTS):
     qc = api.build(n, pairs, prefs, rounds, measure=True, prefs_b=prefs_b)
     try:
         job = hj.submit(qc, qubits=n + len(pairs), shots=shots, valid=valid)
+    except ValueError as e:
+        raise ProblemError(str(e))
+    except PermissionError as e:
+        return {"status": "unavailable", "message": str(e)}
+    except hj.Busy as e:
+        return {"status": "busy", "message": str(e), "job": hj.busy()}
+    return {**job, "rounds": rounds}
+
+
+def _hardware_run_multi(p, shots):
+    from backend.grover import optimal_rounds
+
+    secs, prefs_at = p["sections"], p["prefs_at"]
+    pairs = _on_pairs(active_rules(p))
+    try:
+        ms.check_size(secs, pairs, prefs_at, api.MAX_QUBITS)
+    except ValueError as e:
+        raise ProblemError(str(e))
+    if not ms.has_constraints(secs, pairs, prefs_at):
+        raise ProblemError("no rule can clash and there are no preferences: there is nothing for Grover to search for")
+    valid, _ = ms.classical_valid_plans(secs, pairs, prefs_at)
+    if not valid:
+        raise ProblemError("no plan obeys every rule, so there is nothing to run on the chip")
+    try:
+        shots = int(shots)
+    except (TypeError, ValueError):
+        raise ProblemError("shots must be a whole number")
+    avail = hj.availability()
+    if not avail["available"]:
+        return {"status": "unavailable", "message": avail["message"]}
+    nd, nc = ms.qubit_count(secs, pairs, prefs_at)
+    rounds = optimal_rounds(len(valid), 2 ** nd)
+    qc = api.build_multi(secs, pairs, prefs_at, rounds, measure=True)
+    try:
+        job = hj.submit(qc, qubits=nd + nc, shots=shots, valid=valid)
     except ValueError as e:
         raise ProblemError(str(e))
     except PermissionError as e:

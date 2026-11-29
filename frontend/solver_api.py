@@ -5,6 +5,7 @@ solver_api.py  --  the one link between the front end and backend/
   build(n, rules, prefs, k)     the Grover circuit (for drawing)
   make_oracle(n, rules, prefs)  the oracle function backend/grover.py expects
   suggest(...)                  plain-language advice, as (level, text) pairs
+  solve_multi / build_multi     the same for courses with their own 2 to 4 sections (backend/multislot.py)
 
 Rules are pairs (i, j) of course indices that must pick different slots.
 Prefs are course indices that should pick slot 0; prefs_b those that should pick slot 1.
@@ -12,6 +13,7 @@ Prefs are course indices that should pick slot 0; prefs_b those that should pick
 import threading
 from functools import partial
 
+from backend import multislot as ms
 from backend.grover import (build_circuit, optimal_rounds, run, success_probability,
                             success_rate)
 from backend.oracle import oracle_hard_rules, oracle_rules_and_preference
@@ -125,6 +127,22 @@ def solve(n, rules, prefs=(), shots=1024, rounds=None, seed=None, names=None, pr
     result["suggestions"] = suggest(n, rules, list(prefs) + list(prefs_b), valid, result["rounds"],
                                     result["best_rounds"], names)
     return result
+
+
+def build_multi(sections, rules, prefs, rounds, measure=True, barriers=False):
+    """Grover circuit for courses with their own sections (backend/multislot.py)."""
+    with QISKIT_LOCK:
+        return ms.build(sections, rules, prefs, rounds, measure=measure, barriers=barriers)
+
+
+def solve_multi(sections, rules, prefs=None, shots=1024, rounds=None, seed=None, names=None):
+    """Classical check and Grover run for courses with their own sections. Plain dict, no circuit."""
+    with QISKIT_LOCK:
+        res = ms.solve(sections, rules, prefs, shots=shots, rounds=rounds, seed=seed, backend=simulator())
+    res["suggestions"] = ms.suggest(ms.normalize_sections(sections), ms.normalize_rules(rules),
+                                    ms.normalize_prefs(prefs, sections), res["valid"], res["rounds"],
+                                    res["best_rounds"], names, res["qubits"])
+    return res
 
 
 def suggest(n, rules, prefs, valid, k=None, best_k=None, names=None):

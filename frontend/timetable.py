@@ -5,6 +5,7 @@ Pure Python, no web code, so it can be tested on its own.
 
   detect_rules(courses)            pairs that share a lecturer, student group or room
   place(courses, plan, options)    put every course in its (day, slot) for this plan
+  place_sections(courses, choice, sections)   the same when every course has its own sections
   find_clashes(entries)            entries in the same slot that share a resource
   fixed_conflicts(...)             candidate slots that collide with already-fixed classes
 """
@@ -49,6 +50,18 @@ def place(courses, plan, options, fixed=()):
         day, slot = options[int(bit)]
         entries.append({**course, "short": course_short(course), "day": day, "slot": slot,
                         "decision": True, "q": q, "color": COLORS[q % len(COLORS)]})
+    for f in fixed:
+        entries.append({**f, "short": f["name"], "decision": False, "q": None, "color": None})
+    return entries
+
+
+def place_sections(courses, choice, sections, fixed=()):
+    """Timetable entries when each course has its own sections: choice[i] = course i's section index."""
+    entries = []
+    for q, (course, k) in enumerate(zip(courses, choice)):
+        day, slot = sections[q][k]
+        entries.append({**course, "short": course_short(course), "day": day, "slot": slot,
+                        "decision": True, "q": q, "section": k, "color": COLORS[q % len(COLORS)]})
     for f in fixed:
         entries.append({**f, "short": f["name"], "decision": False, "q": None, "color": None})
     return entries
