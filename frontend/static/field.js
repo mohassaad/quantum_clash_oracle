@@ -1,10 +1,11 @@
-// Background field: a faint lattice of dots (qubits) with two brightness waves.
+// Background field: a lattice of dots (qubits) with two slow brightness waves.
 // One wave spreads in circles from a point, a second one crosses it as a straight front;
 // a dot's brightness is ((wave1 + wave2) / 2)^2, so dots light up where the crests meet
 // (constructive interference) and fade where they cancel.
-// One canvas behind the content, pointer-events none, CSS opacity under 8 %, ~30 fps,
-// devicePixelRatio capped at 2. Paused while the browser tab is hidden or the circuit
-// viewer is open; a single static frame for prefers-reduced-motion.
+// The whole lattice stays visible (a bright floor); the crests take the accent colours.
+// One canvas behind the content, pointer-events none, opacity set per theme in CSS, ~30 fps,
+// devicePixelRatio capped at 2, no glow or blur. Paused while the browser tab is hidden, the
+// circuit viewer is open or the background is switched off; one still frame for reduced motion.
 (() => {
   const cv = document.getElementById("bgField");
   const ctx = cv && cv.getContext && cv.getContext("2d");
@@ -13,10 +14,14 @@
   const GAP = 30;            // lattice spacing (CSS px)
   const LEVELS = 6;          // brightness levels: one fill call per level per frame
   const FRAME_MS = 1000 / 30;
-  const DOT = 2.2;           // dot size (CSS px)
-  const LOOK = {             // tuned per theme (the canvas opacity itself is set in CSS)
-    light: { color: "#1b1c1e", floor: 0.05 },
-    dark: { color: "#9fe9ff", floor: 0.07 },
+  const DOT = 3;             // dot size (CSS px)
+  // per brightness level (0 = between crests, 5 = where both crests meet): colour and alpha.
+  // The floor is bright enough to show the whole grid; the crests use the accent colours.
+  const LOOK = {
+    light: { colors: ["#1b1c1e", "#1b1c1e", "#1b1c1e", "#1d5c4f", "#1d5c4f", "#1d5c4f"],
+             alpha: [0.32, 0.4, 0.5, 0.62, 0.8, 1] },
+    dark: { colors: ["#6f87b3", "#6f87b3", "#6f87b3", "#3ee6ff", "#3ee6ff", "#3cf5a6"],
+            alpha: [0.34, 0.42, 0.52, 0.7, 0.86, 1] },
   };
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const viewer = document.getElementById("viewer");
@@ -49,21 +54,21 @@
 
   function draw(ms) {
     const t = ms / 1000, look = LOOK[theme()];
-    const k1 = (2 * Math.PI) / 260, w1 = k1 * 46;   // wavelength 260 px, 46 px/s
-    const k2 = (2 * Math.PI) / 330, w2 = k2 * 34;   // wavelength 330 px, 34 px/s
+    const k1 = (2 * Math.PI) / 520, w1 = k1 * 22;   // large, slow waves: wavelength 520 px at 22 px/s
+    const k2 = (2 * Math.PI) / 680, w2 = k2 * 16;   // and 680 px at 16 px/s
     const buckets = Array.from({ length: LEVELS }, () => []);
     for (let i = 0; i < xs.length; i++) {
       const a = Math.cos(k1 * r1[i] - w1 * t), b = Math.cos(k2 * p2[i] + w2 * t);
-      const s = (a + b) / 2, v = look.floor + (1 - look.floor) * s * s;
-      buckets[Math.min(LEVELS - 1, (v * LEVELS) | 0)].push(i);
+      const s = (a + b) / 2;                        // interference: s*s is 1 where the crests meet
+      buckets[Math.min(LEVELS - 1, (s * s * LEVELS) | 0)].push(i);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = look.color;
     for (let L = 0; L < LEVELS; L++) {
       const list = buckets[L];
       if (!list.length) continue;
-      ctx.globalAlpha = 0.12 + (0.88 * L) / (LEVELS - 1);       // dim dots faint, meeting crests at full
+      ctx.fillStyle = look.colors[L];
+      ctx.globalAlpha = look.alpha[L];
       ctx.beginPath();
       for (const i of list) ctx.rect(xs[i] - DOT / 2, ys[i] - DOT / 2, DOT, DOT);
       ctx.fill();
