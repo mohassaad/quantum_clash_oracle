@@ -26,25 +26,33 @@ python -m pytest backend/tests frontend/tests -v
 
 ## Using the page
 
-On a laptop or desktop (900 px and wider) a sidebar on the left holds the logo and title, the three
-tabs as large rows (selected row filled, a badge at the end of a row when something new is waiting),
-and at the bottom the Light / Dark switch and a status line (*Simulator · IBM quantum available* or
-*IBM not connected*). **Minimize sidebar** at the bottom (or the `[` key) shrinks it to an icon rail;
-**Maximize sidebar** brings it back. The choice is remembered; with no choice it is expanded on
-screens 1366 px wide and up. The page header shows
-Grover's answer (|0110⟩) with a one-line status.
-On a phone the logo and title stay in the header and the tabs sit in a floating glass pill at the
-bottom: click one, use the arrow keys, or drag the lens. Every tab leaves room at the bottom so
-nothing is covered.
+The page is one continuous scroll in three sections: **Timetable** (exactly one screen with the
+header), then **Circuit**, then **Analysis**. The section you are reading is marked in the navigation
+and in the address bar (`#timetable`, `#circuit`, `#analysis`, updated in place, so scrolling adds
+no Back-button entries). Clicking a section scrolls to it smoothly (instantly with reduced motion),
+with the section's top at the top of the screen; the arrow keys move between the items and Enter
+goes there; opening the page with a hash (a shared link) lands on that section.
 
-**Timetable**: the problem and its answer on one screen (no scrolling at 1366x768 and up)
+On a laptop or desktop (900 px and wider) a sidebar on the left holds the animated atom logo (64 px;
+44 px in the rail) and title, the three sections as large rows (the current one in bold with a filled
+accent icon, the others regular with a dimmer icon; a badge at the end of a row when something new
+is waiting), and at the bottom the Light / Dark switch and the *Background* switch. The sidebar is a
+slightly different shade from the page, with no dividing line. **Minimize sidebar** at the bottom
+(or the `[` key) shrinks it to an icon rail; **Maximize sidebar** brings it back. The choice is
+remembered; with no choice it is expanded on screens 1366 px wide and up. The page header shows
+Grover's answer (|0110⟩) with a one-line status.
+On a phone the logo and title stay in the header and the sections sit in a floating glass pill at
+the bottom: the lens follows the section in view; tap one or drag the lens to go there. The page
+leaves room at the bottom so nothing is covered.
+
+**Timetable**: the problem and its answer on one screen (no scrolling inside it at 1366x768 and up)
 - **Course chips**: one per course (short name, colour edge, drag handle). Drag a chip by its
   handle to reorder, or onto a timetable cell: you are asked whether that cell becomes Slot A or
   Slot B (the two slots are shared by every course). No drag? Click a chip's name, then a cell.
 - The pencil on a chip, or **+ Add course**, opens a drawer with the details: name, short name,
   doctor, student group, room, preference (*None*, *Slot A*, *Slot B*) and *Remove*. It closes with
   Esc or a click outside. Live suggestions and autofill work there (how many are known, and
-  *Forget what I typed*, are in the Analysis tab). The chips' tooltip explains dragging.
+  *Forget what I typed*, are in the Analysis section). The chips' tooltip explains dragging.
 - A row with *Our example* / *Custom timetable* and *Reset*, **Setup**, *New shots* (the same
   problem with new random shots; the simulator also re-runs by itself after every edit, as its
   tooltip says), *Replay* (play Grover's rounds on the timetable again) and *Run on a real IBM
@@ -93,10 +101,11 @@ nothing is covered.
   computer: your live job, if any, with the chip's counts next to the simulator's, and the saved
   results in `results/`.
 
-After every run a short note appears under the tab bar, for example *Solved: 0110 · 96% on the simulator*.
-When a run finishes or the circuit changes while you are on another tab, a small badge with a count
-appears on that tab (Circuit for a new circuit, Analysis for new results); opening the tab clears it.
-A new circuit also brings a note with an *Open* button that jumps to the Circuit tab.
+After every run a short note appears, for example *Solved: 0110 · 96% on the simulator*.
+When a run finishes or the circuit changes while another section is in view, a small badge with a
+count appears on that section's item (Circuit for a new circuit, Analysis for new results); it clears
+once the section has been in view for about a second. A new circuit also brings a note with an
+*Open* button that scrolls to the Circuit section.
 
 ### Light and dark
 
@@ -112,7 +121,7 @@ where that is missing; instant with reduced motion).
 
 ### Real quantum computer (optional)
 
-*Run on a real IBM quantum computer* sits on the Timetable tab and in the Circuit tab header. It needs
+*Run on a real IBM quantum computer* sits in the Timetable section and in the Circuit header. It needs
 `IBM_QUANTUM_TOKEN` and `IBM_QUANTUM_CRN` in the server's environment and `qiskit-ibm-runtime`
 installed; without them the button is disabled and says why. The credentials are read only by
 `backend/hardware.py`'s `read_credentials()` and are never sent to the browser, printed or saved.
@@ -123,11 +132,12 @@ matters if you share the app on a network with `HOST=0.0.0.0`). Finished jobs be
 are forgotten. A one-line confirmation comes first;
 then the job runs in the background and the page polls it: connecting → queued → running → done.
 When it is done, the chip's counts appear next to the simulator's (success rate, chip name, time),
-with a note and a badge on the Analysis tab.
+with a note and a badge on the Analysis item. While a job runs, its state (queued, running, done)
+shows on the button itself and in the note; the button's tooltip explains when it is disabled.
 
 ### Background
 
-Behind every tab, electricity flows through a faint circuit board: thin right-angle traces with
+Behind the page, electricity flows through a faint circuit board: thin right-angle traces with
 small junction dots and the odd tiny gate square (about 14 % opacity in dark, 10 % in light, fading
 toward the edges and sparse behind the main content), and 12 to 20 small light pulses travelling
 along them with short soft tails, turning corners and sometimes splitting at junctions (cyan and
@@ -148,7 +158,10 @@ switch) turns it off or on; the choice is remembered in your browser.
 - The example is solved when the server starts and embedded in the page.
 - Circuit drawings (Qiskit + matplotlib, about a second) run in a separate worker process, are
   cached per circuit, and the previous drawing stays (dimmed) until the new one is ready.
-- The Circuit and Analysis tabs render when first opened and are prefetched after the first solve.
+- The circuit and the Analysis charts are drawn only when their section comes near the screen (an
+  IntersectionObserver with a one-screen margin), are prefetched after the first solve, and stay
+  cached, so scrolling back is instant. The section in view is tracked with an IntersectionObserver
+  too, never by polling the scroll position.
 
 ## Files
 
@@ -161,8 +174,8 @@ switch) turns it off or on; the choice is remembered in your browser.
 | `hardware_jobs.py` | Real IBM runs, asynchronous with polling; reuses `backend/hardware.py` |
 | `timetable.py` | Rule detection, placing courses in the week, clash finding |
 | `sample_week.py` | Default data. The four courses come from `backend/rules.py`; the week, slot times and the grey "other classes" are **sample data** |
-| `templates/index.html`, `static/style.css` | The page: editorial layout (Newsreader, IBM Plex) in a light and a dark theme; the liquid-glass tab bar is the only glass |
-| `static/js/01-core.js` … `07-events.js` | The page logic, split by job and loaded in order as deferred classic scripts that share one scope: 01 state and live suggestions, 02 helpers and solving, 03 course chips and drawer, 04 result, timetable and charts, 05 Circuit tab, viewer and real-hardware runs, 06 theme, sidebar and tab bar, 07 event wiring and start-up |
+| `templates/index.html`, `static/style.css` | The page: editorial layout (Newsreader, IBM Plex) in a light and a dark theme; the liquid-glass phone pill is the only glass |
+| `static/js/01-core.js` … `07-events.js` | The page logic, split by job and loaded in order as deferred classic scripts that share one scope: 01 state and live suggestions, 02 helpers and solving, 03 course chips and drawer, 04 result, timetable and charts, 05 Circuit section, viewer and real-hardware runs, 06 theme, sidebar and one-page navigation (scroll-spy, hash, phone pill), 07 event wiring and start-up |
 | `static/field.js` | The animated background (electricity flowing through a faint circuit board), loaded after the page logic |
 | `templates/_logo.svg` | The animated logo: three electron orbits around a timetable grid. Inlined in the page header (follows the theme) and served as `/logo.svg` (also the browser-tab icon) |
 | `tests/` | `test_frontend.py` (logic), `test_app.py` (API), `test_frontend_v2.py` (new features), `test_hardware_jobs.py` (real-hardware path with fake IBM objects) |

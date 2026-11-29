@@ -1,4 +1,4 @@
-// Timetable Clash Oracle -- theme switch, sidebar and the liquid-glass tab bar.
+// Timetable Clash Oracle -- theme switch, sidebar and the one-page section navigation.
 // One of the page's scripts in static/js/, loaded in order (01 .. 07) as deferred classic
 // scripts that share one scope. All solving happens on the server (/api/solve -> backend/ Qiskit).
 

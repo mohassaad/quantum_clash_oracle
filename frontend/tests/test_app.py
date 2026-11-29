@@ -130,3 +130,18 @@ def test_one_round_drawing_has_its_own_key(client, example):
     c = client.post("/api/solve", json=example).get_json()["circuit"]
     assert c["rounds"] == 3 and set(c["one"]) == {"dark", "light"}
     assert c["one"]["dark"] != c["keys"]["dark"]
+
+
+def test_page_is_one_scrolling_page_with_three_sections(client):
+    """Timetable, Circuit and Analysis are sections of one page, reached from the sidebar by #hash."""
+    import re
+    html = client.get("/").get_data(as_text=True)
+    for name in ("timetable", "circuit", "analysis"):
+        section = re.search(rf'<section[^>]*id="panel-{name}"[^>]*>', html).group(0)
+        assert 'role="region"' in section and "hidden" not in section        # every section is on the page
+        button = re.search(rf'<button[^>]*aria-controls="panel-{name}"[^>]*>', html).group(0)
+        assert 'role="tab"' not in button                                     # a link-like list, not tabs
+    assert 'role="tablist"' not in html and 'id="secNav"' in html
+    assert html.count('aria-current="true"') == 1                             # Timetable is marked first
+    assert "data-goto" in html                                                # #circuit / #analysis on load
+    assert "sideStatus" not in html                                           # no status line in the sidebar

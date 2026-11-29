@@ -474,7 +474,7 @@ function playRounds(wrap, plan) {
   const cellOf = (bit) => wrap.querySelector(`td[data-cell="${R.options[bit][0]}|${R.options[bit][1]}"]`);
   const M = R.valid.length, N = R.n_states, k = Math.max(0, R.rounds | 0);
   const theta = Math.asin(Math.sqrt(Math.min(1, M / N)));
-  const P = (j) => Math.sin((2 * j + 1) * theta) ** 2;          // = the exact simulation (see the Analysis tab)
+  const P = (j) => Math.sin((2 * j + 1) * theta) ** 2;          // = the exact simulation (see the Analysis section)
   const steps = k <= 6 ? [...Array(k)].map((_, j) => j + 1) : [...Array(6)].map((_, j) => Math.round(((j + 1) * k) / 6));
   const SPLIT = 480, ROUND = steps.length ? Math.min(420, 1300 / steps.length) : 0, MEASURE = 700, STAG = 70;
   const T = SPLIT + steps.length * ROUND + MEASURE;

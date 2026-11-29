@@ -58,7 +58,7 @@
 </header>
 
 <main>
-<!-- ============================ TAB 1: TIMETABLE ============================ -->
+<!-- ============================ SECTION 1: TIMETABLE ============================ -->
 <section class="band panel" id="panel-timetable" role="region" aria-labelledby="tab-timetable" tabindex="-1">
   <div class="wrap ttview" id="ttView">
     <div class="chipbar">
@@ -92,7 +92,7 @@
   </div>
 </section>
 
-<!-- ============================ TAB 2: CIRCUIT ============================ -->
+<!-- ============================ SECTION 2: CIRCUIT ============================ -->
 <section class="band panel" id="panel-circuit" role="region" aria-labelledby="tab-circuit" tabindex="-1">
   <div class="wrap">
     <div class="panel-head ibm-head">
@@ -133,12 +133,12 @@
   </div>
 </section>
 
-<!-- ============================ TAB 3: ANALYSIS ============================ -->
+<!-- ============================ SECTION 3: ANALYSIS ============================ -->
 <section class="band panel" id="panel-analysis" role="region" aria-labelledby="tab-analysis" tabindex="-1">
   <div class="wrap">
     <section class="result" id="result" aria-labelledby="result-h">
       <h2 id="result-h">Result</h2>
-      <p class="hint">The simulator re-runs on its own after every edit; <i>New shots</i> on the Timetable tab runs it again with new random shots.</p>
+      <p class="hint">The simulator re-runs on its own after every edit; <i>New shots</i> in the Timetable section runs it again with new random shots.</p>
       <div class="status" id="status"><span class="dot"></span><span id="statusText">Solving…</span></div>
       <div class="changes" id="changes" hidden></div>
       <div class="error" id="error" hidden></div>
@@ -223,7 +223,7 @@
     <button type="button" class="link" id="drawerClose">Close</button>
   </div>
   <div class="drawer-body" id="drawerBody"></div>
-  <!-- Setup (the two slots, clash rules, Grover settings): opened from the Setup button on the Timetable tab -->
+  <!-- Setup (the two slots, clash rules, Grover settings): opened from the Setup button in the Timetable section -->
   <div class="drawer-body" id="drawerSetup" hidden>
     <div class="setupgrid" role="group" aria-labelledby="setup-h">
       <h2 class="sr" id="setup-h">Setup</h2>
@@ -266,7 +266,7 @@
   </div>
 </aside>
 
-<!-- ===================== Liquid-glass tab bar (the only glass on the page) ===================== -->
+<!-- ===================== Section navigation: sidebar on desktop, liquid-glass pill on phones (the only glass) ===================== -->
 <nav class="tabbar" id="tabbar" aria-label="Sections">
   <!-- desktop sidebar only: the logo and title move here from the page header -->
   <div class="tb-top" id="sideTop">
@@ -292,7 +292,7 @@
   <div class="tb-lens-pos" id="lensPos" aria-hidden="true">
     <div class="tb-lens" id="lens"></div>
   </div>
-  <!-- badges sit above the lens, anchored to each tab's icon, so the lens never covers or moves them -->
+  <!-- badges sit above the lens, anchored to each item's icon, so the lens never covers or moves them -->
   <div class="tb-badges" aria-hidden="true">
     <span class="tb-badge" data-badge="1" style="--i:1" hidden>1</span>
     <span class="tb-badge" data-badge="2" style="--i:2" hidden>1</span>

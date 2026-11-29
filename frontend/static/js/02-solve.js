@@ -1,4 +1,4 @@
-// Timetable Clash Oracle -- helpers, solving, the optimistic preview and tab badges.
+// Timetable Clash Oracle -- helpers, solving, the optimistic preview and section badges.
 // One of the page's scripts in static/js/, loaded in order (01 .. 07) as deferred classic
 // scripts that share one scope. All solving happens on the server (/api/solve -> backend/ Qiskit).
 
@@ -19,7 +19,7 @@ function payload() {
     prefs_b: S.courses.map((c, i) => (c.pref === "B" ? i : -1)).filter((i) => i >= 0),
     disabled: S.disabled, extra: S.extra,
     rounds: S.autoRounds ? null : S.rounds, shots: S.shots, seed: S.seed, show_fixed: S.showFixed,
-    curve: false,                 // the curve is loaded lazily by the Analysis tab
+    curve: false,                 // the curve is loaded lazily by the Analysis section
   };
 }
 
@@ -89,7 +89,7 @@ async function runSolve() {
     $("#error").hidden = false;
     $("#error").textContent = e.message;
     viewState("stale");
-    $("#pill").textContent = `Not updated: ${e.message}`;          // the header status shows it on every tab
+    $("#pill").textContent = `Not updated: ${e.message}`;          // the header status shows it in every section
     $("#pill").style.setProperty("--p", "var(--bad)");
     $("#answer").classList.remove("pending");
     setStatus("err", "Not updated: fix the problem shown below");
@@ -180,7 +180,7 @@ function toast(html, action) {
   toastTimer = setTimeout(() => el.classList.remove("show", "has-action"), action ? 5000 : 3500);
 }
 
-// ---------------------------------------------------------------- tab badges
+// ---------------------------------------------------------------- section badges
 const BADGE = [0, 0, 0];
 let seenCircuit = null;          // identity of the circuit the user has seen (theme-independent)
 let notifiedCircuit = null;

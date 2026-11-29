@@ -1,4 +1,4 @@
-// Timetable Clash Oracle -- the Circuit tab, the full-screen viewer, real-hardware runs and saved results.
+// Timetable Clash Oracle -- the Circuit section, the full-screen viewer, real-hardware runs and saved results.
 // One of the page's scripts in static/js/, loaded in order (01 .. 07) as deferred classic
 // scripts that share one scope. All solving happens on the server (/api/solve -> backend/ Qiskit).
 
@@ -28,7 +28,7 @@ async function loadCircStats() {
 function renderCircStats(st) {
   $("#circStats").classList.remove("redrawing");
   if (!st) {
-    $("#circLede").textContent = "No clash rules and no preferences, so there is no oracle and no circuit yet. Add a rule on the Timetable tab.";
+    $("#circLede").textContent = "No clash rules and no preferences, so there is no oracle and no circuit yet. Add a rule in the Timetable section.";
     $("#circStats").innerHTML = ""; $("#anatomy").innerHTML = "";
     return;
   }
