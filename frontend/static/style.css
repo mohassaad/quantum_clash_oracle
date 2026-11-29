@@ -656,3 +656,14 @@ table.week{height:auto}
 html[data-theme=dark]{--field-o:.078}
 #bgField{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:var(--field-o)}
 @media (min-width:900px){#bgField{left:var(--side-w);width:calc(100% - var(--side-w))}}
+/* the logo/title and the theme switch are moved into the sidebar by the script at start-up:
+   reserve their final height so nothing shifts when they arrive */
+@media (min-width:900px){
+  .tb-top{box-sizing:border-box;min-height:62px}
+  html[data-side=rail] .tb-top{min-height:96px}
+  .tb-theme{min-height:40px}
+}
+@media (min-width:900px){
+  .headbar .brand{display:none}                        /* on desktop it lives in the sidebar, even before the script moves it */
+  html[data-side=rail] .tb-top{justify-content:flex-end}  /* the button keeps its place when the logo arrives above it */
+}
