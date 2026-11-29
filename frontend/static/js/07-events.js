@@ -181,7 +181,7 @@ function wire() {
   for (const id of ["ibmCircuit", "ibmTimetable"]) {
     document.getElementById(id).addEventListener("click", (ev) => {
       const run = ev.target.closest("[data-ibm-run]");
-      if (ev.target.closest("[data-goto-analysis]")) { ev.preventDefault(); TAB.select(2); setTimeout(() => $("#realChip").scrollIntoView({ block: "start" }), 60); return; }
+      if (ev.target.closest("[data-goto-analysis]")) { ev.preventDefault(); $("#realChip").scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth", block: "start" }); return; }
       if (run && run.getAttribute("aria-disabled") === "true") return;      // the reason is in the tooltip
       if (run) { IBM.confirm = id; renderIbm(); document.querySelector(`#${id} [data-ibm-yes]`)?.focus(); }
       else if (ev.target.closest("[data-ibm-yes]")) runHardware();
