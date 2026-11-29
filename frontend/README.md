@@ -29,36 +29,61 @@ python -m pytest backend/tests frontend/tests -v
 On a laptop or desktop (900 px and wider) a sidebar on the left holds the logo and title, the three
 tabs as large rows (selected row filled, a badge at the end of a row when something new is waiting),
 and at the bottom the Light / Dark switch and a status line (*Simulator · IBM quantum available* or
-*IBM not connected*). The button next to the logo collapses it to an icon rail and the choice is
-remembered; with no choice it is expanded on screens 1366 px wide and up. The page header shows
+*IBM not connected*). **Minimize sidebar** at the bottom (or the `[` key) shrinks it to an icon rail;
+**Maximize sidebar** brings it back. The choice is remembered; with no choice it is expanded on
+screens 1366 px wide and up. The page header shows
 Grover's answer (|0110⟩) with a one-line status.
 On a phone the logo and title stay in the header and the tabs sit in a floating glass pill at the
 bottom: click one, use the arrow keys, or drag the lens. Every tab leaves room at the bottom so
 nothing is covered.
 
-**Timetable** (fits on one screen on a laptop or desktop, no scrolling)
+**Timetable**: the problem and its answer in one place
 - **Course chips**: one per course (short name, colour edge, drag handle). Drag a chip by its
   handle to reorder, or onto a timetable cell: you are asked whether that cell becomes Slot A or
   Slot B (the two slots are shared by every course). No drag? Click a chip's name, then a cell.
 - The pencil on a chip, or **+ Add course**, opens a drawer with the details: name, short name,
   doctor, student group, room, preference (*None*, *Slot A*, *Slot B*) and *Remove*. It closes with
-  Esc or a click outside. Live suggestions and autofill work there.
-- A row with *Our example* / *Custom timetable* and *Reset*, *Run on the simulator* and
-  *Run on a real IBM quantum computer* (disabled with the reason in its tooltip when IBM is not set
+  Esc or a click outside. Live suggestions and autofill work there. Under the chips: how many
+  suggestions are known, and *Forget what I typed*.
+- A row with *Our example* / *Custom timetable* and *Reset*, a note that the simulator re-runs after
+  every edit (there is no separate Run button), *New shots* (the same problem with new random
+  shots), *Replay* (play Grover's rounds on the timetable again) and *Run on a real IBM quantum computer* (disabled with the reason in its tooltip when IBM is not set
   up or the circuit needs more than 5 qubits; asks first, then shows queued / running / done).
 - **Plan switcher** (‹ › and a dropdown, valid plans first) with the clashes of the plan shown,
   and a *View* filter (everyone, one group, lecturer or room).
-- **The grid**: compact rows (about 56 px with classes, thin when empty); one line per class
-  (name and room); hover for details and clash reasons.
+- A **guide** above the grid when there is nothing to search (no rule and no preference, as when a
+  custom timetable starts) or no valid plan, with buttons to edit a course or jump to the clash rules.
+- **The grid**: the two candidate slots are lit as stages (**Slot A |0⟩**, **Slot B |1⟩**, with their
+  day and row highlighted). Each course is a tile: its qubit value, room and doctor, and a bar with the
+  share of Grover's shots that put it in that slot. **Clash rules are drawn as threads** between the
+  tiles: dashed when the two courses are kept apart, red loops when they clash (try plan 0000).
+  Hover or focus a course and its threads light up with their reasons while the rest fades.
+- **Grover, played on the timetable** (on first load, when the answer changes, after *New shots*, and
+  with **Replay**; about 2.5 s; any edit stops it; nothing moves with reduced motion):
+  1. *Superposition*: every course also appears, dashed, in its other slot, which grows to hold it.
+  2. *Rounds*: the stages pulse once per Grover round and a caption counts them ("Round 2 of 3 ·
+     90.8% on valid plans", the real chance after each round); the courses in the answer's slots
+     brighten and the dashed copies fade.
+  3. *Measurement*: the copies shrink away, the courses settle and their shot bars fill.
+- **Threads react**: switching a rule on draws its thread from one course to the other; switching it
+  off makes the thread snap and fall away. Choosing another plan slides every course to its new cell.
+  Tags on the threads sit on their own line, in the colour of the course at the other end.
+- **Setup** under the grid: the two slots (and the grey sample classes), the clash rules (click to
+  switch off or on, or add your own) and the Grover settings (best or chosen rounds, shots).
 
-**Circuit**: what the oracle checks (one checker qubit per rule, plus the preferences) and the
-full Grover circuit, redrawn after every change to a course, rule or preference. The drawing is an
-SVG scaled to the panel width; *Maximize* opens it full screen with zoom (buttons, wheel, + and −),
-pan by dragging (or arrow keys), *Fit* and *Minimize* (or Esc).
+**Circuit**
+- One line on what the circuit is, then five numbers for this problem: qubits, gates as drawn,
+  gates and depth after compiling to {cx, rz, sx, x} (the same settings as `backend/ledger.py`, so
+  the example matches `results/ledger.md`), CNOTs, and whether it fits the real-chip limit.
+- The parts in order as a bar: Start, Oracle × rounds, Diffuser × rounds, Measure, each with its
+  gate count and what it does, sized by its share of the gates.
+- The drawing, redrawn after every change: **One round** (default; readable at full width) or
+  **Full circuit** (at a readable height, scroll sideways). *Maximize* opens it full screen with zoom
+  (buttons, wheel, + and −), pan by dragging (or arrow keys), *Fit* and *Minimize* (or Esc).
+- **Qubit map**: what every wire stands for (course qubits with their slots and preferences, then
+  one checker qubit per clash rule; click a rule to switch it), and what each round does.
 
 **Analysis**
-- **Setup**: the two slots, the clash rules (click to switch off, or add your own), Grover settings
-  (rounds, shots, *Run again*, the grey sample classes) and the suggestions you typed before.
 - **Result**: status, what changed, the four numbers (success rate, valid plans, oracle calls,
   qubits) and notes.
 - What Grover measured, how Grover found it (probability after each round), and the real quantum
@@ -89,7 +114,10 @@ where that is missing; instant with reduced motion).
 installed; without them the button is disabled and says why. The credentials are read only by
 `backend/hardware.py`'s `read_credentials()` and are never sent to the browser, printed or saved.
 To save the free 10-minute budget a run is limited to **5 qubits** (courses + active rules; the
-button explains when a problem is bigger) and **1000 shots**. A one-line confirmation comes first;
+button explains when a problem is bigger) and **1000 shots**, and only **one job runs at a time**: a
+second request while one is connecting, queued or running is refused with a clear message (this
+matters if you share the app on a network with `HOST=0.0.0.0`). Finished jobs beyond the last 20
+are forgotten. A one-line confirmation comes first;
 then the job runs in the background and the page polls it: connecting → queued → running → done.
 When it is done, the chip's counts appear next to the simulator's (success rate, chip name, time),
 with a note and a badge on the Analysis tab.
@@ -124,7 +152,8 @@ single still frame.
 | `hardware_jobs.py` | Real IBM runs, asynchronous with polling; reuses `backend/hardware.py` |
 | `timetable.py` | Rule detection, placing courses in the week, clash finding |
 | `sample_week.py` | Default data. The four courses come from `backend/rules.py`; the week, slot times and the grey "other classes" are **sample data** |
-| `templates/index.html`, `static/style.css`, `static/app.js` | The page: editorial layout (Newsreader, IBM Plex) in a light and a dark theme; the liquid-glass tab bar is the only glass |
+| `templates/index.html`, `static/style.css` | The page: editorial layout (Newsreader, IBM Plex) in a light and a dark theme; the liquid-glass tab bar is the only glass |
+| `static/js/01-core.js` … `07-events.js` | The page logic, split by job and loaded in order as deferred classic scripts that share one scope: 01 state and live suggestions, 02 helpers and solving, 03 course chips and drawer, 04 result, timetable and charts, 05 Circuit tab, viewer and real-hardware runs, 06 theme, sidebar and tab bar, 07 event wiring and start-up |
 | `templates/_logo.svg` | The animated logo: three electron orbits around a timetable grid. Inlined in the page header (follows the theme) and served as `/logo.svg` (also the browser-tab icon) |
 | `tests/` | `test_frontend.py` (logic), `test_app.py` (API), `test_frontend_v2.py` (new features), `test_hardware_jobs.py` (real-hardware path with fake IBM objects) |
 
@@ -138,6 +167,7 @@ single still frame.
 | `POST /api/curve` | Probability of a valid plan after each round (the page loads it lazily) |
 | `POST /api/circuit` | PNG of the full Grover circuit (waits for the drawing) |
 | `GET /api/circuit/<key>` | The same PNG by key; HTTP 202 while it is being drawn |
+| `POST /api/circuit/stats` | Circuit size: qubits, gates per stage, and gates / depth / CNOTs after compiling |
 | `GET /api/results` | Saved `results/` files |
 | `GET /api/hardware` | Whether real hardware is set up (never shows credentials) |
 | `POST /api/hardware/run` | Submit the problem to a real IBM chip; returns at once |

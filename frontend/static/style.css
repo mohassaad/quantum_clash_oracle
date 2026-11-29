@@ -667,3 +667,132 @@ html[data-theme=dark]{--field-o:.078}
   .headbar .brand{display:none}                        /* on desktop it lives in the sidebar, even before the script moves it */
   html[data-side=rail] .tb-top{justify-content:flex-end}  /* the button keeps its place when the logo arrives above it */
 }
+
+/* ======================================================================
+   Review fixes: setup lives on the Timetable tab, a roomier grid, the "what next?" guide,
+   a fuller Circuit tab, and a labelled sidebar minimize / maximize control.
+   ====================================================================== */
+/* the Timetable tab scrolls like the others now: the grid gets room, the setup sits below it */
+@media (min-width:900px) and (min-height:560px){
+  #panel-timetable{height:auto;overflow:visible}
+  #panel-timetable>.wrap{height:auto}
+  #timetable .tt-grid{overflow:visible}
+}
+.week td{height:62px;padding:5px 7px}
+.class{white-space:normal;overflow:visible;text-overflow:clip;margin-bottom:5px}
+.class i{display:block;margin-left:0}
+.memory{margin:-2px 0 12px}
+.autorun{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--mute)}
+.autorun::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
+@media (max-width:640px){.autorun{display:none}}
+.guide{border:1px solid var(--line2);border-left:3px solid var(--accent);border-radius:6px;padding:12px 16px;margin:0 0 14px;font-size:14px;line-height:1.55;background:var(--paper)}
+.guide b{font-weight:600}
+.guide-actions{display:flex;gap:14px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.setupgrid{display:grid;gap:0 40px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-top:26px}
+.setupgrid .block{border-top:1px solid var(--line)}
+.setupgrid .check{margin-top:14px}
+.setupgrid .shots{margin-top:12px;max-width:220px}
+
+/* Circuit tab: numbers, the parts in order, a readable drawing, the qubit map */
+.circstats .v{font-size:26px}
+.circ-hero{padding-top:14px}
+.circ-hero .tt-top{margin-bottom:12px}
+.anatomy{display:flex;gap:4px;list-style:none;margin:0 0 12px;padding:0}
+.stage{flex:var(--w) 1 0;min-width:120px;padding:8px 10px 8px;border-top:3px solid var(--sc);background:color-mix(in srgb,var(--sc) 8%,transparent);border-radius:0 0 4px 4px}
+.stage b{display:block;font:500 14px/1.3 var(--sans)}
+.stage b span{font:400 13px var(--mono);color:var(--mute)}
+.stage small{display:block;color:var(--mute);font-size:12px}
+.stage-tip{display:block;margin-top:4px;font-size:12px;line-height:1.4;color:var(--ink2)}
+.s-start{--sc:#fa4d56}.s-oracle{--sc:#4589ff}.s-diffuser{--sc:#a56eff}.s-measure{--sc:var(--faint)}
+@media (max-width:700px){.anatomy{flex-direction:column}.stage{min-width:0}}
+.circuit{overflow-x:auto;min-height:160px}
+.circuit.one img{width:100%;max-width:100%;height:auto}
+.circuit:not(.one) img{width:auto;max-width:none;height:clamp(220px,36vh,380px)}
+.circstats.redrawing,.anatomy.redrawing{opacity:.45}
+.wire-h{margin:16px 0 4px;font:600 12px var(--sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}
+.wires .wire{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:0 10px;align-items:baseline;padding:7px 0;border-top:1px solid var(--line)}
+.wire .q{font:500 13px var(--mono);color:var(--c)}
+.wire b{font-family:var(--mono);font-weight:500}
+.wire small{color:var(--mute)}
+
+/* sidebar: a labelled minimize / maximize button at the bottom (also the "[" key) */
+.side-toggle{display:none}
+@media (min-width:900px){
+  .side-toggle{display:flex;align-items:center;gap:10px;width:100%;margin-top:2px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--mute);font:500 13.5px var(--sans);cursor:pointer}
+  .side-toggle svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .side-toggle:hover{color:var(--ink);border-color:var(--line2)}
+  .side-toggle:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+  html[data-side=rail] .side-toggle{justify-content:center;width:44px;padding:8px 0;align-self:center}
+  html[data-side=rail] .side-toggle span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  html[data-side=rail] .side-toggle svg{transform:scaleX(-1)}
+}
+/* one sidebar control is enough: the labelled button at the bottom replaces the small icon at the top */
+@media (min-width:900px){.tb-top .side-collapse{display:none}}
+@media (max-width:640px){.circstats{grid-template-columns:1fr 1fr}.circstats .metric{border-left:0;padding-left:0}}
+
+/* ======================================================================
+   Timetable: the two contested slots are stages, the decided courses are tiles (qubit value,
+   room and doctor, share of Grover's shots), clash rules are threads between tiles, and a new
+   answer collapses out of superposition.
+   ====================================================================== */
+.tt-grid{position:relative}
+.week th.stagecol{color:var(--accent)}
+.week td.t.stagerow b{color:var(--accent)}
+.week td.stage{background:color-mix(in srgb,var(--accent) 6%,var(--bg));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 45%,transparent)}
+html[data-theme=dark] .week td.stage{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 55%,transparent),inset 0 0 26px color-mix(in srgb,var(--accent) 12%,transparent)}
+.week td.stage.hot{background:var(--bad-soft);box-shadow:inset 0 0 0 1.5px var(--bad)}
+.optmark em{font-style:normal;text-transform:none;color:var(--accent);margin-left:3px}
+.week td.stage.hot .optmark em{color:var(--bad)}
+
+.class.tile{position:relative;display:block;padding:6px 9px 7px 10px;margin:0 0 6px;white-space:normal;
+  border:1px solid color-mix(in srgb,var(--c) 35%,transparent);border-left:3px solid var(--c);border-radius:6px;
+  background:color-mix(in srgb,var(--c) 10%,var(--paper));transition:opacity .2s var(--ease),box-shadow .2s var(--ease)}
+html[data-theme=dark] .class.tile{background:color-mix(in srgb,var(--c) 12%,var(--paper));box-shadow:0 0 16px color-mix(in srgb,var(--c) 16%,transparent)}
+.class.tile b{display:block;padding-right:30px;font-size:13px;line-height:1.3}
+.class.tile i{display:block;font-style:normal;font-size:11.5px;color:var(--mute);margin:1px 0 0}
+.tket{position:absolute;top:5px;right:7px;font:500 11.5px var(--mono);color:var(--c)}
+.pbar{display:block;height:3px;margin-top:6px;border-radius:2px;background:color-mix(in srgb,var(--c) 20%,transparent);overflow:hidden}
+.pbar span{display:block;height:100%;width:calc(var(--p,0) * 100%);background:var(--c);border-radius:2px}
+.pnum{display:block;margin-top:2px;font:400 10.5px var(--mono);color:var(--mute)}
+.class.tile:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.class.tile.bad{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
+.ttkey{margin:10px 0 0;font-size:12.5px}
+
+svg.threads{position:absolute;left:0;top:0;z-index:2;pointer-events:none;overflow:visible;animation:threads-in .45s var(--ease)}
+.thread path{fill:none;stroke:var(--tc,var(--accent));stroke-width:1.6;stroke-dasharray:5 5;opacity:.5;transition:opacity .2s var(--ease),stroke-width .2s var(--ease),stroke .2s var(--ease)}
+.thread.bad path{stroke:var(--bad);stroke-dasharray:none;stroke-width:2.2;opacity:.95}
+.thread.lit path{opacity:1;stroke-width:2.6}
+/* the tag sits on its own line: a pill in the page colour, outlined and lettered in the line's colour */
+.thread.tag{opacity:0;transition:opacity .2s var(--ease)}
+.thread.tag rect{fill:var(--bg);stroke:var(--tc,var(--accent));stroke-width:1.5}
+.thread.tag text{font:500 11px var(--mono);fill:var(--tc,var(--ink2));text-anchor:middle}
+.thread.tag.lit,.thread.tag.bad{opacity:1}
+.thread.tag.bad rect{stroke:var(--bad)}
+.thread.tag.bad text{fill:var(--bad)}
+.tt-grid.focus .thread:not(.lit){opacity:.12}
+.tt-grid.focus .thread.tag:not(.lit){opacity:0}
+.tt-grid.focus .class:not(.rel){opacity:.3}
+@keyframes threads-in{from{opacity:0}}
+
+/* the collapse: start between the two stages, split into both, the copy in the other stage fades */
+.tt-grid.collapsing svg.threads{display:none}
+/* Grover on the timetable (driven by 04-results.js: playRounds): ghosts are the copies in the other slot */
+.class.tile.ghost{pointer-events:none;overflow:hidden;background:transparent;border-style:dashed;box-shadow:none}
+.week td.stage.pulse{animation:stage-pulse .42s var(--ease)}
+@keyframes stage-pulse{40%{box-shadow:inset 0 0 0 2px var(--accent),inset 0 0 34px color-mix(in srgb,var(--accent) 30%,transparent),0 0 22px color-mix(in srgb,var(--accent) 35%,transparent)}}
+.fxcap{position:absolute;top:30px;right:10px;z-index:4;padding:5px 12px;border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);border-radius:999px;
+  background:color-mix(in srgb,var(--bg) 88%,transparent);font:500 12px var(--mono);color:var(--accent);white-space:nowrap;pointer-events:none;
+  animation:threads-in .3s var(--ease);transition:opacity .6s var(--ease)}
+html[data-theme=dark] .fxcap{box-shadow:0 0 18px color-mix(in srgb,var(--accent) 25%,transparent)}
+.fxcap.out{opacity:0}
+
+@media (prefers-reduced-motion:reduce){svg.threads,.week td.stage.pulse,.fxcap{animation:none}}
+@media (max-width:640px){.ttkey{display:none}}
+html[data-theme=dark] .week td.stage.hot{background:var(--bad-soft);box-shadow:inset 0 0 0 1.5px var(--bad),inset 0 0 26px color-mix(in srgb,var(--bad) 14%,transparent)}
+/* rule changes: a new rule's thread draws itself in, a removed rule's thread snaps away (own layer) */
+#timetable{position:relative}
+svg.threads-fx{position:absolute;z-index:5;pointer-events:none;overflow:visible}
+svg.threads-fx path{fill:none;stroke-width:3;stroke-linecap:round}
+svg.threads-fx path.draw{stroke:var(--accent);stroke-dasharray:1;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--accent) 60%,transparent))}
+svg.threads-fx path.draw.bad{stroke:var(--bad);filter:drop-shadow(0 0 4px color-mix(in srgb,var(--bad) 60%,transparent))}
+svg.threads-fx path.snap{stroke:var(--mute);stroke-dasharray:.04 .03;stroke-width:2}
