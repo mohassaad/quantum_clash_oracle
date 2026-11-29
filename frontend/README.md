@@ -64,13 +64,19 @@ leaves room at the bottom so nothing is covered.
 - A **guide** above the grid when there is nothing to search (no rule and no preference, as when a
   custom timetable starts) or no valid plan, with buttons to edit a course or open the clash rules.
 - **The grid**: the two candidate slots are lit as stages (**Slot A |0⟩**, **Slot B |1⟩**, with their
-  day and row highlighted). Each course is a compact tile: its name and qubit value, its room (the
-  doctor and more on hover), and a bar with the share of Grover's shots that put it in that slot. **Clash rules are drawn as threads** between the
+  day and row highlighted). Each course is a compact tile in the style of an iOS Shortcuts tile: a
+  solid fill in the course's colour (cyan, orange, green, yellow, purple, pink; a touch deeper in the
+  light theme) with a very soft lighter spot toward the top, 14 px corners and a soft shadow. It shows
+  a small lab or lecture glyph and the name in bold, the room (the doctor and more on hover), the
+  qubit value with a bar for the share of Grover's shots that put it in that slot, and a round **...**
+  button that opens the course's drawer (like the pencil on its chip). Text is white, dark on yellow,
+  at 4.5:1 or more in both themes (`frontend/tests/test_tile_colours.py` checks it). A course in a
+  clash turns red, with a warning sign and *Clash* before its room. **Clash rules are drawn as threads** between the
   tiles: dashed when the two courses are kept apart, red loops when they clash (try plan 0000).
   Hover or focus a course and its threads light up with their reasons while the rest fades.
 - **Grover, played on the timetable** (on first load, when the answer changes, after *New shots*, and
   with **Replay**; about 2.5 s; any edit stops it; nothing moves with reduced motion):
-  1. *Superposition*: every course also appears, as a slim dashed copy, in its other slot.
+  1. *Superposition*: every course also appears, as a slim translucent dashed copy, in its other slot.
   2. *Rounds*: the stages pulse once per Grover round and a caption counts them ("Round 2 of 3 ·
      90.8% on valid plans", the real chance after each round); the courses in the answer's slots
      brighten and the dashed copies fade.

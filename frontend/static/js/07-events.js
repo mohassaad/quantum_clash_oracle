@@ -61,7 +61,11 @@ function wire() {
       document.querySelector(`[data-pick="${S.courses.indexOf(c)}"]`)?.focus();
     }
   });
-  $("#timetable").addEventListener("click", (ev) => placePicked(ev.target.closest("td[data-cell]")));
+  $("#timetable").addEventListener("click", (ev) => {
+    const more = ev.target.closest("[data-tile-edit]");          // "..." on a tile: the course's drawer, like the chip's pencil
+    if (more) { openDrawer(+more.dataset.tileEdit, more); return; }
+    placePicked(ev.target.closest("td[data-cell]"));
+  });
   $("#timetable").addEventListener("keydown", (ev) => {
     if ((ev.key === "Enter" || ev.key === " ") && PICK && ev.target.matches("td[data-cell]")) { ev.preventDefault(); placePicked(ev.target); }
   });

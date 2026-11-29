@@ -6,6 +6,8 @@
 const short = (c) => (c.short || "").trim() || (c.name || "").split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 6).toUpperCase() || "?";
 // each course keeps its colour when cards are reordered
 const color = (i) => `var(--k${(S.courses[i]?.col ?? i) % 6})`;      // theme-aware course colour
+// timetable tiles: a solid fill in the course's colour and the text colour that reads on it (4.5:1 or more)
+const tileVars = (i) => { const k = (S.courses[i]?.col ?? i) % 6; return `--tf:var(--t${k});--tx:var(--x${k})`; };
 const freeColour = () => { const used = new Set(S.courses.map((c) => c.col)); let k = 0; while (used.has(k)) k++; return k; };
 const slotName = (o) => `${o[0]} · Slot ${o[1]}`;
 const nPrefs = (r) => r.prefs.length + (r.prefs_b || []).length;

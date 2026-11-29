@@ -243,7 +243,14 @@ function renderTimetable() {
   const hot = new Set(clashes.flatMap(([a, b]) => (visible(entries[a]) || visible(entries[b]) ? [entries[a].day + entries[a].slot] : [])));
   const cand = new Set(R.options.map((o) => o[0] + o[1]));
 
-  // decided courses are tiles: qubit value, room and doctor, and the share of Grover's shots that put
+  // small glyphs on the tiles: lab or lecture (top left; a warning sign when the course clashes), and "..."
+const TILE_ICON = {
+  lab: `<svg class="tico" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 2.5h4M8.7 2.5v5L4.2 15.3A1.5 1.5 0 0 0 5.5 17.5h9a1.5 1.5 0 0 0 1.3-2.2L11.3 7.5v-5M6.2 12h7.6"/></svg>`,
+  lecture: `<svg class="tico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5.2C8.4 4 6 3.6 3 3.8v11c3-.2 5.4.2 7 1.4 1.6-1.2 4-1.6 7-1.4v-11c-3-.2-5.4.2-7 1.4zM10 5.2v11"/></svg>`,
+  clash: `<svg class="tico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.8 18 16.8H2zM10 8v4.2M10 14.4v.1"/></svg>`,
+  more: `<svg viewBox="0 0 14 4" aria-hidden="true"><circle cx="2" cy="2" r="1.5"/><circle cx="7" cy="2" r="1.5"/><circle cx="12" cy="2" r="1.5"/></svg>`,
+};
+// decided courses are tiles: qubit value, room and doctor, and the share of Grover's shots that put
   // the course in this slot; the fixed sample classes stay quiet one-liners
   const m = marginals();
   const card = ({ e, idx }) => {
@@ -259,9 +266,11 @@ function renderTimetable() {
     const who = (e.lecturer || "").replace(/^Dr\.?\s+/, "");
     const tip = [e.name, [e.room, e.lecturer, e.group].filter(Boolean).join(" · "),
       prob === null ? "" : `${share} of Grover's shots put ${e.short} in slot ${"AB"[bit]}`, ...why].filter(Boolean).join("\n");
-    return `<div class="class tile${why.length ? " bad" : ""}" data-q="${e.i}" tabindex="0" style="--c:${color(e.i)}${prob === null ? "" : `;--p:${prob.toFixed(3)}`}" title="${esc(tip)}">
-      <span class="tket" aria-label="qubit value">|${bit}⟩</span><b>${esc(e.name)}</b><i>${esc(e.room || who || "")}</i>
-      ${prob === null ? "" : `<span class="pbar" aria-hidden="true"><span></span></span><span class="pnum" title="${share} of Grover's shots put this course here">${share}</span>`}</div>`;
+    const glyph = why.length ? TILE_ICON.clash : /\blab\b/i.test(`${e.name} ${e.room}`) ? TILE_ICON.lab : TILE_ICON.lecture;
+    return `<div class="class tile${why.length ? " bad" : ""}" data-q="${e.i}" tabindex="0" style="--c:${color(e.i)};${tileVars(e.i)}${prob === null ? "" : `;--p:${prob.toFixed(3)}`}" title="${esc(tip)}">
+      <span class="thead">${glyph}<b>${esc(e.name)}</b><button type="button" class="tmore" data-tile-edit="${e.i}" aria-label="Edit ${esc(e.short || e.name)}" title="Edit ${esc(e.short || e.name)}">${TILE_ICON.more}</button></span>
+      <i>${why.length ? `<span class="tclash">Clash</span> ` : ""}${esc(e.room || who || "")}</i>
+      <span class="trow"><span class="tket" aria-label="qubit value">|${bit}⟩</span>${prob === null ? "" : `<span class="pbar" aria-hidden="true"><span></span></span><span class="pnum" title="${share} of Grover's shots put this course here">${share}</span>`}</span></div>`;
   };
   const cell = (d, s) => shown.filter(({ e }) => e.day === d && e.slot === s).map(card).join("");
 
@@ -491,9 +500,10 @@ function playRounds(wrap, plan) {
     const g = t.cloneNode(true);
     g.classList.add("ghost");
     g.removeAttribute("tabindex"); g.removeAttribute("title"); g.removeAttribute("data-q");
-    g.querySelector(".tket").textContent = `|${1 - bit}⟩`;
-    g.querySelector(".pnum")?.remove();
-    g.querySelector(".pbar")?.remove();
+    // slim: the name and the other qubit value only (no edit button, no bar)
+    const ket = Object.assign(document.createElement("span"), { className: "tket", textContent: `|${1 - bit}⟩` });
+    g.querySelector(".tmore")?.replaceWith(ket);
+    g.querySelector(".trow")?.remove();
     other.appendChild(g);
     copies.push([t, g]);
   });

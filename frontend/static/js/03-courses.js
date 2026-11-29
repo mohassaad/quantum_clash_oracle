@@ -117,7 +117,10 @@ function closeDrawer() {
   for (const el of [$("header"), $("main"), $("#tabbar")]) el.inert = false;
   if (mode === "setup") { (opener && opener.isConnected ? opener : $("#setupBtn"))?.focus(); return; }
   const i = S.courses.indexOf(c);
-  (i >= 0 ? document.querySelector(`[data-edit="${i}"]`) : $("#addCourse"))?.focus();
+  if (opener?.isConnected) { opener.focus(); return; }
+  // the timetable is redrawn after an edit: back to the same tile's "..." button, else the chip's pencil
+  const from = opener?.dataset?.tileEdit !== undefined ? `[data-tile-edit="${i}"]` : `[data-edit="${i}"]`;
+  (i >= 0 ? document.querySelector(from) : $("#addCourse"))?.focus();
 }
 
 function renderRulePickers() {
