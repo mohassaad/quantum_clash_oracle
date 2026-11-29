@@ -46,11 +46,8 @@ html[data-theme=dark]{color-scheme:dark;
   --glass-top:rgba(40,52,88,.55);--glass-mid:rgba(16,24,46,.35);--glass-bot:rgba(24,34,62,.45);
   --glass-rim:rgba(255,255,255,.22);--glass-shadow:rgba(0,0,0,.55);--lens-tint:rgba(255,255,255,.03);
   --lens-hi:rgba(255,255,255,.16);--lens-rim:rgba(255,255,255,.35)}
-/* the original dark background: a soft cyan light at the top and a faint circuit grid */
+/* the original dark background: a soft cyan light at the top (the circuit board is drawn by field.js) */
 html[data-theme=dark] body{background:radial-gradient(1000px 520px at 50% -12%,rgba(62,230,255,.10),transparent 65%),var(--bg);background-attachment:fixed}
-html[data-theme=dark] body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
-  background-image:linear-gradient(rgba(62,230,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(62,230,255,.045) 1px,transparent 1px);
-  background-size:44px 44px;mask-image:linear-gradient(to bottom,#000 0,rgba(0,0,0,.35) 60%,transparent)}
 header,main,footer{position:relative;z-index:1}
 /* the inlined logo follows the theme (the favicon keeps the original colours) */
 .logo g[stroke="#3ee6ff"],.logo rect[stroke="#3ee6ff"]{stroke:var(--logo-line)}
