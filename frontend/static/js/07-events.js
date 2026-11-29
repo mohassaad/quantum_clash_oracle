@@ -189,16 +189,6 @@ function wire() {
     if (g) openSetup(g, "#ruleA");                      // the clash rules are in the Setup drawer
   });
   $("#setupBtn").addEventListener("click", (ev) => openSetup(ev.currentTarget));
-  // "Why?" next to the real-chip estimate: a short popover (Esc, the button again or a click outside closes it)
-  const why = $("#hwWhy");
-  const setWhy = (open) => {
-    why.hidden = !open;
-    $("#hwNote .hwn-why")?.setAttribute("aria-expanded", open);
-    if (open) why.focus();
-  };
-  $("#hwNote").addEventListener("click", (ev) => { if (ev.target.closest(".hwn-why")) setWhy(why.hidden); });
-  why.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { setWhy(false); $("#hwNote .hwn-why")?.focus(); } });
-  document.addEventListener("pointerdown", (ev) => { if (!why.hidden && !ev.target.closest("#hwWhy, .hwn-why")) setWhy(false); });
   for (const id of ["ibmCircuit", "ibmTimetable"]) {
     document.getElementById(id).addEventListener("click", (ev) => {
       const run = ev.target.closest("[data-ibm-run]");
@@ -264,7 +254,6 @@ async function start() {
     runSim();                               // the one automatic run: on the first load, so the page isn't empty
   }
   renderRunStep();
-  scheduleEstimate();                       // the real-chip estimate for this setup (a calculation, not a run)
   hwAvailability().then(renderIbm);                  // can this server reach IBM? (never shows the token)
 }
 

@@ -1,5 +1,4 @@
-"""Runs are manual: edits never start a simulator run, and the page offers the two Run buttons.
-The reliability estimate next to the IBM button is a plain calculation, tested here too."""
+"""Runs are manual: edits never start a simulator run, and the page offers the two Run buttons."""
 import json
 import os
 import shutil
@@ -25,47 +24,26 @@ def client():
     return app.test_client()
 
 
-# ---------------------------------------------------------------- the estimate
-def test_estimate_is_ideal_success_times_gate_survival():
-    e = service.reliability_estimate(0.96, 138)
-    assert e["value"] == pytest.approx(0.96 * 0.995 ** 138, abs=1e-4)
-    assert e["cnots"] == 138 and e["gate_error"] == 0.005
-    assert service.reliability_estimate(0.8, 0)["value"] == pytest.approx(0.8)
-    assert service.reliability_estimate(0.0, 10)["value"] == 0.0
+# ---------------------------------------------------------------- the IBM button
+def test_ibm_runs_have_no_qubit_limit_but_keep_1000_shots():
+    assert not hasattr(hj, "MAX_QUBITS") and hj.MAX_SHOTS == 1000
+    assert "max_qubits" not in hj.availability()
 
 
-@pytest.mark.parametrize("ideal, level, label", [
-    (0.61, "good", "Good"),                 # above 60 %
-    (0.60, "noisy", "Getting noisy"),       # 30 % to 60 %
-    (0.30, "noisy", "Getting noisy"),
-    (0.29, "noise", "Mostly noise"),        # below 30 %
-])
-def test_estimate_levels(ideal, level, label):
-    e = service.reliability_estimate(ideal, 0)
-    assert (e["level"], e["label"]) == (level, label)
-
-
-def test_circuit_stats_carry_the_estimate_for_the_current_setup(client):
+def test_circuit_stats_have_no_estimate_or_hardware_limit(client):
     d = client.get("/api/defaults").get_json()
-    p = {"courses": d["courses"], "options": d["options"], "prefs": [0, 3]}
-    st = client.post("/api/circuit/stats", json=p).get_json()
-    e = st["estimate"]
-    assert e["cnots"] == st["compiled"]["cx"]                               # the ledger's CNOT count
-    assert e["value"] == pytest.approx(e["ideal"] * 0.995 ** e["cnots"], abs=1e-4)
-    solved = client.post("/api/solve", json=p).get_json()
-    assert e["ideal"] == pytest.approx(solved["theory"], abs=1e-4)          # the same ideal success as a run
-
-
-def test_ibm_limit_is_seven_qubits_and_1000_shots():
-    assert hj.MAX_QUBITS == 7 and hj.MAX_SHOTS == 1000
+    st = client.post("/api/circuit/stats", json={"courses": d["courses"], "options": d["options"], "prefs": [0, 3]}).get_json()
+    assert not {"estimate", "hardware_ok", "hardware_limit", "valid_plans"} & set(st)
+    assert not hasattr(service, "reliability_estimate")
 
 
 # ---------------------------------------------------------------- the page
 def test_page_has_the_two_run_buttons_and_no_auto_run_text(client):
     html = client.get("/").get_data(as_text=True)
     assert 'id="runSim"' in html and "Run on simulator" in html
-    assert 'id="ibmTimetable"' in html and 'id="hwNote"' in html and 'id="hwWhy"' in html
-    assert "error correction" in html and "Error mitigation can reduce" in html
+    assert 'id="ibmTimetable"' in html
+    for gone in ('id="hwNote"', 'id="hwWhy"', "rough estimate", "Getting noisy", "Mostly noise", "error correction"):
+        assert gone not in html                                  # the real-chip notice is gone
     assert 'id="ttOutdated"' in html and 'id="ansOutdated"' in html and "Edited, press Run" in html
     low = html.lower()
     assert "after every edit" not in low and "re-runs" not in low
