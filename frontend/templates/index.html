@@ -72,7 +72,17 @@
         <button type="button" id="modeExample" aria-pressed="true">Our example</button>
         <button type="button" id="modeCustom" aria-pressed="false">Custom timetable</button>
       </div>
-      <button class="link" id="reset" type="button" title="Start this timetable again from the beginning">Reset</button>
+      <button class="link" id="reset" type="button" title="Start this timetable again from the beginning (only the one you are in)">Reset</button>
+      <!-- Custom timetable only: save the setup under a name, and load or delete saved ones (this browser) -->
+      <span class="savebar" id="saveBar" hidden>
+        <button class="link" id="saveBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="savePop">Save</button>
+        <button class="link savedbtn" id="savedBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="savedMenu">Saved <span aria-hidden="true">▾</span></button>
+        <span class="savepop" id="savePop" role="dialog" aria-label="Save this timetable" hidden>
+          <label><span>Name</span><input type="text" id="saveName" maxlength="40" value="My timetable" autocomplete="off" spellcheck="false"></label>
+          <button type="button" class="btn primary" id="saveOk">Save</button><button type="button" class="link" id="saveCancel">Cancel</button>
+        </span>
+        <span class="savedmenu" id="savedMenu" role="group" aria-label="Saved timetables" hidden></span>
+      </span>
       <button class="btn setupbtn" id="setupBtn" type="button" aria-haspopup="dialog" aria-controls="drawer" title="The two slots, the clash rules and the Grover settings">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></svg>Setup</button>
       <span class="actionbar-sep" aria-hidden="true"></span>

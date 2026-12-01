@@ -978,3 +978,27 @@ html[data-theme="light"] .loader-wrapper { color: #10192b; }
 /* Stop, under the animation: one of our secondary buttons (Esc does the same) */
 #lga-loader-overlay { flex-direction: column; }
 #lga-loader-overlay .loader-stop { position: relative; z-index: 3; margin-top: 46px; min-height: 34px; padding: 5px 20px; }
+
+/* Save / Saved (Custom timetable): two links next to Reset, a small name popover and a short menu */
+.savebar{position:relative;display:inline-flex;align-items:center;gap:2px}
+.savebar .link{padding:4px 4px}
+.savedbtn span{font-size:10px;margin-left:2px;text-decoration:none;display:inline-block}
+.savepop,.savedmenu{position:absolute;z-index:40;top:calc(100% + 6px);left:0;display:flex;background:var(--paper);
+  border:1px solid var(--line2);border-radius:8px;box-shadow:0 10px 26px -14px rgb(0 0 0/.35)}
+.savepop[hidden],.savedmenu[hidden]{display:none}
+.savepop{align-items:center;gap:8px;padding:8px 10px;white-space:nowrap}
+.savepop label{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mute)}
+.savepop input{width:170px;min-height:30px;padding:3px 8px;font-size:13px}
+.savepop .btn{min-height:30px;padding:3px 12px}
+.savedmenu{flex-direction:column;min-width:230px;max-height:260px;overflow:auto;padding:4px}
+.saveditem{display:flex;align-items:center;gap:4px}
+.savedload{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;text-align:left;background:none;border:0;border-radius:5px;
+  padding:6px 8px;font-size:13px;color:var(--ink);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.savedload small{color:var(--mute);font-size:11.5px}
+.savedload:hover,.savedload:focus-visible{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.saveddel{font-size:12px;color:var(--mute)}
+.savedempty{padding:8px 10px;font-size:12.5px;color:var(--mute)}
+/* the IBM hint may take two short lines, so Save / Saved fit on the run row at 1366 px */
+.actionbar .ibm-hint{white-space:normal;max-width:92px;font-size:12px;line-height:1.25}
+#ttView .actionbar{column-gap:8px}
+#ttView .actionbar .ibm{column-gap:8px}

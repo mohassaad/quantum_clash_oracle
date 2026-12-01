@@ -53,6 +53,7 @@ function edited(note) {
   renderRules();                                             // the current setup's rules (and the oracle)
   markOutdated();
   renderRunButtons();
+  persistCustom();                                           // Custom timetable: comes back after a reload
 }
 
 // "Run on simulator": the cache answers at once for a problem seen before
@@ -195,6 +196,7 @@ function applyResult(data, ms) {
   // the setup this result was run for: colours and course objects (edits after the run don't move them)
   data._cols = S.courses.map((c, i) => c.col ?? i);
   data._src = [...S.courses];
+  data._mode = S.mode;                           // each mode keeps its own last result (07-events.js)
   editNote = EDITS.length > 2 ? `${EDITS.length} edits, the last: ${EDITS.at(-1)}` : EDITS.join("; ");
   EDITS.length = 0;
   prevR = lastFinal; R = data; lastFinal = data;

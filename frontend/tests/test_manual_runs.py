@@ -56,7 +56,10 @@ def test_edit_handlers_never_call_a_run():
     import re
     assert not re.search(r"(?<![\w.])solve\(", allj)        # the old auto-run entry point is gone
     runs = [line.strip() for line in allj.splitlines() if "runSim(" in line and "function runSim" not in line]
-    assert len(runs) == 3, runs        # the Run button, New shots, and the first load without a precomputed result
+    # the Run button, New shots, the first load without a precomputed result, and switching mode or
+    # loading a saved timetable when that setup has no up-to-date result (showOrRun)
+    assert len(runs) == 4, runs
+    assert any("runSim(note)" in r for r in runs)
     edited = sum(s.count("edited(") for s in src.values())
     assert edited >= 20
 
