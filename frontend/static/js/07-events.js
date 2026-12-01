@@ -181,10 +181,11 @@ function wire() {
   });
   $("#plans").addEventListener("change", (ev) => { if (ev.target.id === "planSel") showPlan(ev.target.value); });
   $("#plans").addEventListener("click", (ev) => { if (ev.target.closest("[data-back]")) { S.shown = null; renderTimetable(); } });
+  // Reset: only the timetable you are in (an edit: no run); the two modes keep their own state
   $("#reset").addEventListener("click", () => { loadDefaults(S.mode); edited(S.mode === "custom" ? "Started a new custom timetable" : "Reset to the example"); });
-  const setMode = (mode) => { loadDefaults(mode); edited(mode === "custom" ? "Started a custom timetable" : "Back to our example"); };
-  $("#modeExample").addEventListener("click", () => setMode("example"));
-  $("#modeCustom").addEventListener("click", () => setMode("custom"));
+  $("#modeExample").addEventListener("click", () => switchMode("example"));
+  $("#modeCustom").addEventListener("click", () => switchMode("custom"));
+  wireSaved();
   $$("[data-cview]").forEach((b) => b.addEventListener("click", () => setCircView(b.dataset.cview)));
   $("#ttGuide").addEventListener("click", (ev) => {
     const e = ev.target.closest("[data-edit]");
@@ -214,18 +215,205 @@ function loadDefaults(mode = "example") {
   S.courses = mode === "custom" ? blankCourses(3) : D.courses.map((c, i) => ({ ...c, pref: c.prefer_slot || "", col: i }));
   S.options = D.options.map((o) => [...o]);
   S.disabled = []; S.extra = []; S.autoRounds = true; S.rounds = 2; S.shots = 1024; S.seed = 7; S.showFixed = false; S.view = "all"; S.shown = null;
+  prevR = null;
+  syncSetupUI();
+}
+
+// the controls that show the setup (mode switch, Setup drawer, Save) follow S
+function syncSetupUI() {
+  const mode = S.mode;
   $("#modeExample").setAttribute("aria-pressed", mode !== "custom");
   $("#modeCustom").setAttribute("aria-pressed", mode === "custom");
   $("#modeSeg").title = mode === "custom"
     ? "Your own timetable: name each course and give its doctor, student group and room. Courses that share one of them get a clash rule."
     : "The four bottleneck courses from the project.";
-  const opts = D.days.flatMap((d) => D.slots.map((s, k) => `<option value="${d}|${k + 1}" title="${s.time}">${d} · ${s.label} · ${s.time.split("–")[0]}</option>`)).join("");
-  for (const b of [0, 1]) { $("#opt" + b).innerHTML = opts; $("#opt" + b).value = S.options[b].join("|"); }
-  $("#roundsAuto").setAttribute("aria-pressed", "true"); $("#roundsManual").setAttribute("aria-pressed", "false"); $("#stepper").hidden = true;
-  $("#shots").value = "1024"; $("#showFixed").checked = false;
+  if (!$("#opt0").options.length) {
+    const opts = D.days.flatMap((d) => D.slots.map((s, k) => `<option value="${d}|${k + 1}" title="${s.time}">${d} · ${s.label} · ${s.time.split("–")[0]}</option>`)).join("");
+    for (const b of [0, 1]) $("#opt" + b).innerHTML = opts;
+  }
+  for (const b of [0, 1]) $("#opt" + b).value = S.options[b].join("|");
+  $("#roundsAuto").setAttribute("aria-pressed", S.autoRounds); $("#roundsManual").setAttribute("aria-pressed", !S.autoRounds);
+  $("#stepper").hidden = S.autoRounds; $("#rVal").textContent = S.rounds;
+  $("#shots").value = String(S.shots); $("#showFixed").checked = S.showFixed;
   $("#fixedRow").hidden = mode === "custom";       // the sample classes belong to our example only
-  prevR = null;
+  $("#saveBar").hidden = mode !== "custom";        // Save / Saved: Custom timetable only
+  closeSavePop(); closeSavedMenu();
   renderCourses();
+}
+
+// ---------------------------------------------------------------- the two modes keep their own state
+// "Our example" and "Custom timetable" each keep their courses, rules, preferences, settings, the plan
+// shown and their last result. Switching shows that mode's result at once when it still matches its
+// setup; otherwise (no result yet, or edited since) the simulator runs once, with the Running overlay.
+const SETUP_KEYS = ["courses", "options", "disabled", "extra", "autoRounds", "rounds", "shots", "seed", "showFixed", "view", "shown"];
+const MODES = { example: null, custom: null };
+const modeLabel = (m) => (m === "custom" ? "Custom timetable" : "Our example");
+
+function takeMode() {
+  return { setup: Object.fromEntries(SETUP_KEYS.map((k) => [k, S[k]])), R: R?._mode === S.mode ? R : null,
+    lastFinal: lastFinal?._mode === S.mode ? lastFinal : null, edits: [...EDITS] };
+}
+
+function switchMode(mode) {
+  if (mode === S.mode || RUN.busy) return;
+  MODES[S.mode] = takeMode();
+  const snap = MODES[mode];
+  if (snap) {
+    S.mode = mode;
+    Object.assign(S, snap.setup);
+    if (snap.R) R = snap.R;                          // without its own result, the other one stays (marked outdated)
+    lastFinal = snap.lastFinal;
+    EDITS.splice(0, EDITS.length, ...snap.edits);
+  } else {
+    loadDefaults(mode);
+    EDITS.length = 0;
+  }
+  prevR = null;
+  syncSetupUI();
+  store.set(STORE.mode, mode);
+  persistCustom();
+  showOrRun(`Switched to ${modeLabel(mode)}`);
+}
+
+// the mode's own result, if it still matches its setup; otherwise one run (cached problems answer at once)
+function showOrRun(note) {
+  edited();                                          // rules, outdated label, run buttons for this setup
+  if (R && R._mode === S.mode && !outdated()) { showKeptResult(); return; }
+  runSim(note);
+}
+
+// show a kept result as it was (no "what changed", no replay of Grover's rounds)
+function showKeptResult() {
+  $("#error").hidden = true;
+  viewState(null);
+  $("#answer").classList.remove("pending");
+  editNote = "";
+  lastCollapse = `${currentPlan()}|${S.seed}|${R.options.join("/")}`;
+  renderResult();
+  $("#changes").hidden = true;
+  const on = R.rules.filter((r) => r.on).length;
+  setStatus("ok", `Up to date · ${R.courses.length} courses · ${on} rule${on === 1 ? "" : "s"} · ${nPrefs(R)} preference${nPrefs(R) === 1 ? "" : "s"} · ${R.qubits} qubits · kept from before`);
+  renderRunStep();
+  markOutdated();
+  for (const i of [1, 2]) if (TAB.near[i]) renderTab(i);
+}
+
+// ---------------------------------------------------------------- saving (this browser's localStorage)
+const STORE = { custom: "tco.custom.v1", saved: "tco.saved.v1", mode: "tco.mode" };
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+};
+const COURSE_KEYS = ["name", "short", "lecturer", "group", "room", "pref"];
+
+// the custom setup as plain data (courses and their details, rules, preferences, slots, settings)
+function setupData() {
+  return { v: 1, courses: S.courses.map((c, i) => ({ ...Object.fromEntries(COURSE_KEYS.map((k) => [k, c[k] || ""])), col: c.col ?? i })),
+    options: S.options.map((o) => [o[0], +o[1]]), disabled: S.disabled.map((p) => [...p]), extra: S.extra.map((p) => [...p]),
+    autoRounds: S.autoRounds, rounds: S.rounds, shots: S.shots, seed: S.seed };
+}
+
+// read back with care: anything malformed is dropped (the page then starts from the defaults)
+function cleanSetup(x) {
+  if (!x || typeof x !== "object" || !Array.isArray(x.courses)) return null;
+  const n = x.courses.length;
+  if (n < D.limits.min_courses || n > D.limits.max_courses) return null;
+  const txt = (v, max) => String(v ?? "").slice(0, max);
+  const courses = x.courses.map((c, i) => ({ name: txt(c?.name, 60) || `Course ${i + 1}`, short: txt(c?.short, 12), lecturer: txt(c?.lecturer, 60),
+    group: txt(c?.group, 60), room: txt(c?.room, 60), pref: ["A", "B"].includes(c?.pref) ? c.pref : "", col: Number.isInteger(c?.col) ? c.col : i }));
+  const cols = new Set();
+  courses.forEach((c, i) => { if (cols.has(c.col)) c.col = Math.max(...cols) + 1 + i; cols.add(c.col); });
+  const slotOk = (o) => Array.isArray(o) && D.days.includes(o[0]) && Number.isInteger(+o[1]) && +o[1] >= 1 && +o[1] <= D.slots.length;
+  const options = Array.isArray(x.options) && x.options.length === 2 && x.options.every(slotOk) && x.options[0].join() !== x.options[1].join()
+    ? x.options.map((o) => [o[0], +o[1]]) : D.options.map((o) => [...o]);
+  const pairs = (list) => (Array.isArray(list) ? list : []).map((p) => [+p?.[0], +p?.[1]])
+    .filter(([a, b]) => Number.isInteger(a) && Number.isInteger(b) && a !== b && a >= 0 && b >= 0 && a < n && b < n).map(([a, b]) => [Math.min(a, b), Math.max(a, b)]);
+  const int = (v, lo, hi, dflt) => (Number.isInteger(+v) && +v >= lo && +v <= hi ? +v : dflt);
+  return { courses, options, disabled: pairs(x.disabled), extra: pairs(x.extra), autoRounds: x.autoRounds !== false,
+    rounds: int(x.rounds, 0, 12, 2), shots: [256, 512, 1024, 2048, 4096].includes(+x.shots) ? +x.shots : 1024, seed: int(x.seed, 0, 1e9, 7) };
+}
+
+function applySetup(setup) {
+  Object.assign(S, setup, { courses: setup.courses.map((c) => ({ ...c })), view: "all", shown: null });
+}
+
+function persistCustom() {
+  if (S.mode === "custom" && D) store.set(STORE.custom, setupData());
+}
+
+const savedList = () => { const s = store.get(STORE.saved); return s && typeof s === "object" && !Array.isArray(s) ? s : {}; };
+
+function closeSavePop() { const p = $("#savePop"); if (p) { p.hidden = true; $("#saveBtn").setAttribute("aria-expanded", "false"); } }
+function closeSavedMenu() { const m = $("#savedMenu"); if (m) { m.hidden = true; $("#savedBtn").setAttribute("aria-expanded", "false"); } }
+
+function renderSavedMenu() {
+  const all = Object.entries(savedList()).sort((a, b) => (b[1]?.savedAt || 0) - (a[1]?.savedAt || 0));
+  $("#savedMenu").innerHTML = all.length ? all.map(([name, e]) => `<span class="saveditem">
+      <button type="button" class="savedload" data-load-saved="${esc(name)}" title="Load ${esc(name)}">${esc(name)}
+        <small>${(e?.setup?.courses || []).length} courses</small></button>
+      <button type="button" class="link saveddel" data-del-saved="${esc(name)}" aria-label="Delete ${esc(name)}" title="Delete">Delete</button></span>`).join("")
+    : `<span class="savedempty">Nothing saved yet</span>`;
+}
+
+function saveAs(name) {
+  name = (name || "").trim().slice(0, 40) || "My timetable";
+  const all = savedList();
+  all[name] = { savedAt: Date.now(), setup: setupData() };
+  closeSavePop();
+  toast(store.set(STORE.saved, all) ? "Saved" : "Could not save: this browser does not allow storage");
+  $("#saveBtn").focus();
+}
+
+function loadSaved(name) {
+  const setup = cleanSetup(savedList()[name]?.setup);
+  closeSavedMenu();
+  if (!setup) { toast("That saved timetable could not be read"); return; }
+  applySetup(setup);
+  syncSetupUI();
+  persistCustom();
+  showOrRun(`Loaded ${name}`);
+}
+
+function wireSaved() {
+  $("#saveBtn").addEventListener("click", () => {
+    const open = $("#savePop").hidden;
+    closeSavedMenu();
+    $("#savePop").hidden = !open;
+    $("#saveBtn").setAttribute("aria-expanded", open);
+    if (open) { $("#saveName").value = $("#saveName").value.trim() || "My timetable"; $("#saveName").select(); $("#saveName").focus(); }
+  });
+  $("#saveOk").addEventListener("click", () => saveAs($("#saveName").value));
+  $("#saveCancel").addEventListener("click", () => { closeSavePop(); $("#saveBtn").focus(); });
+  $("#saveName").addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") { ev.preventDefault(); saveAs($("#saveName").value); }
+    if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); closeSavePop(); $("#saveBtn").focus(); }
+  });
+  $("#savedBtn").addEventListener("click", () => {
+    const open = $("#savedMenu").hidden;
+    closeSavePop();
+    if (open) renderSavedMenu();
+    $("#savedMenu").hidden = !open;
+    $("#savedBtn").setAttribute("aria-expanded", open);
+    if (open) $("#savedMenu button")?.focus();
+  });
+  $("#savedMenu").addEventListener("click", (ev) => {
+    const del = ev.target.closest("[data-del-saved]");
+    if (del) {
+      const all = savedList();
+      delete all[del.dataset.delSaved];
+      store.set(STORE.saved, all);
+      renderSavedMenu();
+      toast("Deleted");
+      ($("#savedMenu button") || $("#savedBtn")).focus();
+      return;
+    }
+    const load = ev.target.closest("[data-load-saved]");
+    if (load) loadSaved(load.dataset.loadSaved);
+  });
+  $("#savedMenu").addEventListener("keydown", (ev) => { if (ev.key === "Escape") { ev.stopPropagation(); closeSavedMenu(); $("#savedBtn").focus(); } });
+  document.addEventListener("pointerdown", (ev) => {
+    if (!ev.target.closest("#saveBar")) { closeSavePop(); closeSavedMenu(); }
+  });
 }
 
 async function start() {
@@ -247,6 +435,9 @@ async function start() {
   new ResizeObserver(setHead).observe($("header"));
   setHead();
   initTabs(renderTab);
+  // the custom setup from the last visit (this browser) waits in its mode
+  const kept = cleanSetup(store.get(STORE.custom));
+  if (kept) MODES.custom = { setup: { ...kept, view: "all", shown: null }, R: null, lastFinal: null, edits: [] };
   loadDefaults();
   if (reduceMotion.matches) document.querySelector("svg.logo")?.pauseAnimations?.();   // electrons stay still
   const k = JSON.stringify(payload());
@@ -259,6 +450,7 @@ async function start() {
   }
   renderRunStep();
   hwAvailability().then(renderIbm);                  // can this server reach IBM? (never shows the token)
+  if (store.get(STORE.mode) === "custom" && !RUN.busy) switchMode("custom");   // back where you were, run once
 }
 
 start();

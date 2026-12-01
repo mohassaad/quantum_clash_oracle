@@ -72,6 +72,17 @@ leaves room at the bottom so nothing is covered.
   yet, the job is not sent (or is cancelled as soon as it is) and the note says *Stopped. The IBM job
   may still finish.* The page runs
   the simulator once by itself, on the first load, when the example is not already embedded.
+- **The two modes keep their own state.** *Our example* and *Custom timetable* each keep their courses,
+  details, rules, preferences, settings, the plan shown and their last result; switching never resets
+  either one, and *Reset* resets only the mode you are in. On a switch, the mode's last result shows at
+  once if it still matches its setup; with no result yet, or after edits since its last run, the
+  simulator runs once (with the *Running* overlay). Editing still never starts a run.
+- **Save / Saved (Custom timetable only)**, next to *Reset*: *Save* stores the whole custom setup in this
+  browser under a name you type (default *My timetable*; the same name overwrites) and says *Saved*;
+  *Saved ▾* lists them, newest first: click one to load it (it shows at once, or runs once if it has
+  no up-to-date result), *Delete* removes it. The current custom setup, and the mode you were in, also
+  come back on a reload. Everything is kept in `localStorage` (keys `tco.custom.v1`, `tco.saved.v1`,
+  `tco.mode`); if the browser blocks storage the page still works and *Save* says it could not.
 - Above the grid: *New shots* (run the simulator again with new random shots) and *Replay* (play
   Grover's rounds on the timetable again).
 - **Plan switcher** (‹ › and a dropdown, valid plans first: "0110 · valid", "0000 · 3 clashes"),
@@ -201,7 +212,7 @@ switch) turns it off or on; the choice is remembered in your browser.
 | `static/js/01-core.js` … `07-events.js` | The page logic, split by job and loaded in order as deferred classic scripts that share one scope: 01 state and live suggestions, 02 helpers and solving, 03 course chips and drawer, 04 result, timetable and charts, 05 Circuit section, viewer and real-hardware runs, 06 theme, sidebar and one-page navigation (scroll-spy, hash, phone pill), 07 event wiring and start-up |
 | `static/field.js` | The animated background (electricity flowing through a faint circuit board), loaded after the page logic |
 | `templates/_logo.svg` | The animated logo: three electron orbits around a timetable grid. Inlined in the page header (follows the theme) and served as `/logo.svg` (also the browser-tab icon) |
-| `tests/` | `test_frontend.py` (logic), `test_app.py` (API), `test_frontend_v2.py` (new features), `test_hardware_jobs.py` (real-hardware path with fake IBM objects), `test_tile_colours.py` (tile contrast), `test_manual_runs.py` (manual runs; its browser check, `browser/no_autorun.js`, needs Node.js with Playwright and is skipped otherwise) |
+| `tests/` | `test_frontend.py` (logic), `test_app.py` (API), `test_frontend_v2.py` (new features), `test_hardware_jobs.py` (real-hardware path with fake IBM objects), `test_tile_colours.py` (tile contrast), `test_manual_runs.py` (manual runs; its browser check, `browser/no_autorun.js`, needs Node.js with Playwright and is skipped otherwise), `test_modes_ui.py` (each mode's own state, Save / Saved, reload; `browser/modes.js`) |
 
 ## API
 
