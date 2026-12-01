@@ -24,8 +24,10 @@ def example(client):
 
 def test_page_loads(client):
     r = client.get("/")
-    assert r.status_code == 200 and b"GUC Clash Oracle" in r.data
-    assert client.get("/static/app.js").status_code == 200
+    assert r.status_code == 200 and b"Timetable Clash Oracle" in r.data
+    for name in ("01-core", "02-solve", "03-courses", "04-results", "05-circuit", "06-shell", "07-events"):
+        assert f"js/{name}.js".encode() in r.data                       # the page loads every script ...
+        assert client.get(f"/static/js/{name}.js").status_code == 200   # ... and each one is served
 
 
 def test_example_solves_to_0110(client, example):
@@ -107,3 +109,39 @@ def test_catalog_for_suggestions(client):
 def test_logo_is_served(client):
     r = client.get("/logo.svg")
     assert r.status_code == 200 and r.mimetype == "image/svg+xml" and b"<svg" in r.data
+
+
+def test_circuit_stats_match_the_saved_ledger(client, example):
+    st = client.post("/api/circuit/stats", json=example).get_json()
+    assert st["qubits"] == 7 and st["rounds"] == 3 and st["checkers"] == 3
+    # same compile settings as backend/ledger.py: results/ledger.md says 7q_stage2 = depth 286, 138 CNOTs, 375 gates
+    assert st["compiled"] == {"depth": 286, "cx": 138, "gates": 375}
+    assert [g["name"] for g in st["stages"]] == ["Start", "Oracle", "Diffuser", "Measure"]
+    assert st["stages"][1]["repeat"] == 3
+
+
+def test_circuit_stats_without_rules_is_a_clear_400(client, example):
+    courses = [{"name": n} for n in ("Course A", "Course B", "Course C")]
+    r = client.post("/api/circuit/stats", json={"courses": courses, "options": example["options"]})
+    assert r.status_code == 400 and "no oracle" in r.get_json()["error"]
+
+
+def test_one_round_drawing_has_its_own_key(client, example):
+    c = client.post("/api/solve", json=example).get_json()["circuit"]
+    assert c["rounds"] == 3 and set(c["one"]) == {"dark", "light"}
+    assert c["one"]["dark"] != c["keys"]["dark"]
+
+
+def test_page_is_one_scrolling_page_with_three_sections(client):
+    """Timetable, Circuit and Analysis are sections of one page, reached from the sidebar by #hash."""
+    import re
+    html = client.get("/").get_data(as_text=True)
+    for name in ("timetable", "circuit", "analysis"):
+        section = re.search(rf'<section[^>]*id="panel-{name}"[^>]*>', html).group(0)
+        assert 'role="region"' in section and "hidden" not in section        # every section is on the page
+        button = re.search(rf'<button[^>]*aria-controls="panel-{name}"[^>]*>', html).group(0)
+        assert 'role="tab"' not in button                                     # a link-like list, not tabs
+    assert 'role="tablist"' not in html and 'id="secNav"' in html
+    assert html.count('aria-current="true"') == 1                             # Timetable is marked first
+    assert "data-goto" in html                                                # #circuit / #analysis on load
+    assert "sideStatus" not in html                                           # no status line in the sidebar

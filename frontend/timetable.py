@@ -8,8 +8,8 @@ Pure Python, no web code, so it can be tested on its own.
   find_clashes(entries)            entries in the same slot that share a resource
   fixed_conflicts(...)             candidate slots that collide with already-fixed classes
 """
-# Course colours, chosen to glow on the dark quantum background
-COLORS = ["#3ee6ff", "#ff8a5c", "#3cf5a6", "#ffd166", "#b98bff", "#ff5fd2"]
+# Course colours: muted print inks, distinct from each other and from the accent green
+COLORS = ["#3b5ba5", "#c0583a", "#b58a1b", "#85467a", "#5a6b8c", "#6f7d2c"]
 RESOURCES = (("lecturer", "same lecturer"), ("group", "same student group"), ("room", "same room"))
 
 
