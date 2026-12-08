@@ -48,16 +48,29 @@ The simulator works with no account. On macOS or Linux, clone the repo with Git,
 
 <br>
 
-You need a free IBM Quantum account. In the same PowerShell window, before starting the site:
+The simulator needs no account. **Run on IBM quantum computer** sends the same circuit to a real IBM chip, and it needs two things the project doesn't include: your own IBM keys, and one extra package.
+
+1. Make a free [IBM Quantum](https://quantum.cloud.ibm.com) account and copy your **API key** and your instance **CRN**.
+2. Stop the site with `Ctrl + C`, then paste this in PowerShell, using your own values:
 
 ```powershell
+cd $HOME\quantum_clash_oracle-main
 .\.venv\Scripts\python -m pip install qiskit-ibm-runtime
 $env:IBM_QUANTUM_TOKEN = "your-api-key"
 $env:IBM_QUANTUM_CRN = "your-instance-crn"
 .\.venv\Scripts\python -m frontend.app
 ```
 
-The **Run on IBM quantum computer** button turns on. Without the keys it stays off and says *IBM credentials not set*. The keys are read from the environment only. Never put them in a file or commit them.
+The package only needs to be installed once. The keys last until you close that PowerShell window, so paste the `cd` line and the last three lines again the next time you want the chip. A run on the real chip takes a few minutes, mostly waiting in IBM's queue.
+
+**If something shows up:**
+
+| Message | What it means | Fix |
+|---|---|---|
+| *IBM credentials not set* (button greyed out) | The site can't find `IBM_QUANTUM_TOKEN` and `IBM_QUANTUM_CRN` in this PowerShell window | Set both lines above in the same window, then start the site |
+| *package qiskit-ibm-runtime is not installed* | The IBM package is missing from the project's `.venv` | Run the `pip install qiskit-ibm-runtime` line above, then start the site again |
+
+The keys are read from the environment only, so they are never saved on disk. Never put them in a file or commit them.
 
 </details>
 
