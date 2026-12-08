@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="Clash" width="100%">
+  <img src="docs/clash-banner.svg" alt="Clash" width="100%">
 </p>
 
 <p align="center">
