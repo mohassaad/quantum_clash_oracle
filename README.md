@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="Clash, Timetable Clash Oracle: a timetable solver that uses Grover's quantum search on a real IBM quantum computer" width="100%">
+  <img src="docs/banner.svg" alt="Clash" width="100%">
 </p>
 
 <p align="center">
