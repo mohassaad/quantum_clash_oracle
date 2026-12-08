@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-label="Clash, Timetable Clash Oracle: a timetable solver that uses Grover's quantum search on a real IBM quantum computer">
+<defs>
+  <radialGradient id="g1" cx="12%" cy="0%" r="75%"><stop offset="0" stop-color="#3ee6ff" stop-opacity=".22"/><stop offset="1" stop-color="#3ee6ff" stop-opacity="0"/></radialGradient>
+  <radialGradient id="g2" cx="100%" cy="100%" r="60%"><stop offset="0" stop-color="#3cf5a6" stop-opacity=".14"/><stop offset="1" stop-color="#3cf5a6" stop-opacity="0"/></radialGradient>
+  <filter id="qc-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="tglow" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <path id="qc-path" d="M4,32 a28,10 0 1,0 56,0 a28,10 0 1,0 -56,0"/>
+</defs>
+<rect width="1280" height="420" rx="26" fill="#060914"/>
+<rect width="1280" height="420" rx="26" fill="url(#g1)"/>
+<rect width="1280" height="420" rx="26" fill="url(#g2)"/>
+<rect x=".75" y=".75" width="1278.5" height="418.5" rx="25.5" fill="none" stroke="#1d2846" stroke-width="1.5"/>
+<g fill="none" stroke="#1d2846" stroke-width="1.4">
+  <polyline points="0,70 120,70 150,40 330,40"/><polyline points="900,30 900,80 1010,80 1040,50 1280,50"/>
+  <polyline points="0,372 90,372 120,396 300,396"/><polyline points="760,420 760,384 880,384 910,356 1280,356"/>
+  <polyline points="1120,120 1120,170 1280,170"/>
+</g>
+<g fill="#2b3a63"><rect x="326" y="36" width="8" height="8"/><rect x="1036" y="46" width="8" height="8"/><rect x="296" y="392" width="8" height="8"/><rect x="906" y="352" width="8" height="8"/></g>
+<g transform="translate(78 94) scale(3.5)">
+  <g fill="none" stroke="#3ee6ff" stroke-width="1.7" filter="url(#qc-glow)">
+    <ellipse cx="32" cy="32" rx="28" ry="10"/><ellipse cx="32" cy="32" rx="28" ry="10" transform="rotate(60 32 32)"/><ellipse cx="32" cy="32" rx="28" ry="10" transform="rotate(-60 32 32)"/>
+  </g>
+  <rect x="22" y="22" width="20" height="20" rx="4" fill="#0e1833" stroke="#3ee6ff" stroke-width="1.5"/>
+  <g stroke="#3ee6ff" stroke-opacity=".45" stroke-width="1"><line x1="28.7" y1="23" x2="28.7" y2="41"/><line x1="35.3" y1="23" x2="35.3" y2="41"/><line x1="23" y1="28.7" x2="41" y2="28.7"/><line x1="23" y1="35.3" x2="41" y2="35.3"/></g>
+  <rect x="29.4" y="29.4" width="5.2" height="5.2" rx="1" fill="#3ee6ff" filter="url(#qc-glow)"/>
+  <g fill="#ffffff" filter="url(#qc-glow)">
+    <circle r="2.4"><animateMotion dur="7s" repeatCount="indefinite"><mpath xlink:href="#qc-path"/></animateMotion></circle>
+    <g transform="rotate(60 32 32)"><circle r="2.4"><animateMotion dur="7s" begin="-2.3s" repeatCount="indefinite"><mpath xlink:href="#qc-path"/></animateMotion></circle></g>
+    <g transform="rotate(-60 32 32)"><circle r="2.4"><animateMotion dur="7s" begin="-4.6s" repeatCount="indefinite"><mpath xlink:href="#qc-path"/></animateMotion></circle></g>
+  </g>
+</g>
+<text x="330" y="192" font-family='Georgia,"Times New Roman",serif' font-size="112" font-weight="700" fill="#3ee6ff" filter="url(#tglow)">Clash</text>
+<text x="334" y="240" font-family='Georgia,"Times New Roman",serif' font-size="34" fill="#e7ecff">Timetable Clash Oracle</text>
+<text x="334" y="280" font-family='"Segoe UI","Helvetica Neue",Arial,sans-serif' font-size="19" fill="#8d98bb">A timetable solver that uses Grover's quantum search,</text>
+<text x="334" y="305" font-family='"Segoe UI","Helvetica Neue",Arial,sans-serif' font-size="19" fill="#8d98bb">and runs on a real IBM quantum computer.</text>
+<rect x="332" y="318" width="185" height="36" rx="18" fill="#3ee6ff" fill-opacity=".10" stroke="#3ee6ff" stroke-opacity=".55"/><text x="424.5" y="341.5" text-anchor="middle" font-family='"Segoe UI","Helvetica Neue",Arial,sans-serif' font-size="14.5" font-weight="600" fill="#3ee6ff">Grover's algorithm</text><rect x="529" y="318" width="244" height="36" rx="18" fill="#3cf5a6" fill-opacity=".10" stroke="#3cf5a6" stroke-opacity=".55"/><text x="651.0" y="341.5" text-anchor="middle" font-family='"Segoe UI","Helvetica Neue",Arial,sans-serif' font-size="14.5" font-weight="600" fill="#3cf5a6">Real IBM quantum hardware</text><rect x="785" y="318" width="210" height="36" rx="18" fill="#b98bff" fill-opacity=".10" stroke="#b98bff" stroke-opacity=".55"/><text x="890.0" y="341.5" text-anchor="middle" font-family='"Segoe UI","Helvetica Neue",Arial,sans-serif' font-size="14.5" font-weight="600" fill="#b98bff">Qiskit Fall Fest 2026</text><rect x="1007" y="318" width="168" height="36" rx="18" fill="#ffd166" fill-opacity=".10" stroke="#ffd166" stroke-opacity=".55"/><text x="1091.0" y="341.5" text-anchor="middle" font-family='"Segoe UI","Helvetica Neue",Arial,sans-serif' font-size="14.5" font-weight="600" fill="#ffd166">Hackathon winner</text><text x="1226" y="205" text-anchor="end" font-family='"IBM Plex Mono",Consolas,"SFMono-Regular",Menlo,monospace' font-size="86" font-weight="600" filter="url(#tglow)"><tspan fill="#56628a">|</tspan><tspan fill="#3ee6ff">0</tspan><tspan fill="#ff8a5c">1</tspan><tspan fill="#3cf5a6">1</tspan><tspan fill="#ffd166">0</tspan><tspan fill="#56628a">&#10217;</tspan></text>
+<text x="1226" y="243" text-anchor="end" font-family='"Segoe UI","Helvetica Neue",Arial,sans-serif' font-size="16" fill="#8d98bb" letter-spacing="1.5">THE VALID TIMETABLE, FOUND BY GROVER</text>
+</svg>

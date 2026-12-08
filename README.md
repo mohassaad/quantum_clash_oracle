@@ -1,9 +1,16 @@
-<h1 align="center">Clash — Timetable Clash Oracle</h1>
+<p align="center">
+  <img src="docs/banner.svg" alt="Clash, Timetable Clash Oracle: a timetable solver that uses Grover's quantum search on a real IBM quantum computer" width="100%">
+</p>
 
 <p align="center">
-  A timetable solver that uses Grover's quantum search, and runs on a real IBM quantum computer.<br>
-  Winner of the QubitGUC hackathon · IBM Qiskit Fall Fest 2026 · German University in Cairo
+  <a href="#run-it-on-your-computer"><b>Run it</b></a> &nbsp;·&nbsp;
+  <a href="#the-site"><b>The site</b></a> &nbsp;·&nbsp;
+  <a href="#how-the-circuit-works"><b>The circuit</b></a> &nbsp;·&nbsp;
+  <a href="#results"><b>Results</b></a> &nbsp;·&nbsp;
+  <a href="#honest-limits"><b>Limits</b></a>
 </p>
+
+Built for the **QubitGUC hackathon, IBM Qiskit Fall Fest 2026**, at the German University in Cairo. Our team won it.
 
 ---
 
@@ -31,7 +38,10 @@ cd quantum_clash_oracle
 
 The simulator works with no account. On macOS or Linux, use `python3 -m venv .venv` and `.venv/bin/python` in place of the `py` and `.\.venv\Scripts\python` commands.
 
-### Optional: run on a real IBM quantum computer
+<details>
+<summary><b>Optional: run on a real IBM quantum computer</b></summary>
+
+<br>
 
 You need a free IBM Quantum account. In the same PowerShell window, before starting the site:
 
@@ -43,6 +53,8 @@ $env:IBM_QUANTUM_CRN = "your-instance-crn"
 ```
 
 The **Run on IBM quantum computer** button turns on. Without the keys it stays off and says *IBM credentials not set*. The keys are read from the environment only. Never put them in a file or commit them.
+
+</details>
 
 ---
 
@@ -58,15 +70,27 @@ Clash turns a timetable into a quantum circuit, searches all plans at once, and 
 
 ## The site
 
-You describe the courses, and the page shows the answer as a weekly timetable.
+You describe the courses, and the page shows the answer as a weekly timetable. It has light and dark themes, and everything below is the dark one.
 
-| Section | What you see |
-|---|---|
-| **Timetable** | Course chips you can drag onto a slot, clash rules drawn as threads between courses, and Grover's rounds played on the timetable. A plan switcher shows every plan and how many clashes it has. |
-| **Circuit** | The circuit built for your setup: qubits, gate counts, a bar for Start, Oracle, Diffuser and Measure, and the full drawing. |
-| **Analysis** | Success rate, number of valid plans, oracle calls against classical checks, and the histogram of results. |
+### Timetable
 
-Two buttons run the circuit:
+Drag courses onto a slot, switch clash rules on and off, and watch Grover's rounds play on the timetable. The dashed threads are clash rules between courses, and the plan switcher lists every one of the 16 plans with its number of clashes.
+
+![The Timetable section, showing the valid plan 0110 found in 96% of shots](docs/site-timetable.jpg)
+
+### Circuit
+
+The circuit built for your setup: qubit and gate counts, a bar for Start, Oracle, Diffuser and Measure, and the full drawing. Every number is for the timetable currently on screen.
+
+![The Circuit section, showing 7 qubits and the Grover circuit](docs/site-circuit.jpg)
+
+### Analysis
+
+The result in numbers: success rate, valid plans, oracle calls against brute-force checks, and the histogram of what Grover measured. The green bar is the valid plan.
+
+![The Analysis section, showing the 96% result and the histogram](docs/site-analysis.jpg)
+
+### Two ways to run it
 
 - **Run on simulator** uses Qiskit Aer, a perfect noise-free simulation, and answers at once.
 - **Run on IBM quantum computer** sends the same circuit to a real IBM chip and shows the simulator and the chip side by side. It takes a few minutes, mostly waiting in IBM's queue.
@@ -86,13 +110,9 @@ So a timetable with *n* courses and *r* rules uses *n + r* qubits. The checker q
 
 ### The four parts
 
-```mermaid
-flowchart LR
-    A["Start<br/>Hadamard on every course"] --> B["Oracle<br/>mark valid plans"]
-    B --> C["Diffuser<br/>boost marked plans"]
-    C -->|"repeat about π/4 · √N times"| B
-    C --> D["Measure"]
-```
+<p align="center">
+  <img src="docs/flow.svg" alt="Start, then Oracle and Diffuser repeated 3 times, then Measure" width="100%">
+</p>
 
 1. **Start.** A Hadamard gate on each course qubit puts all 2ⁿ plans in superposition, each with the same probability.
 2. **Oracle.** It checks the rules and flips the sign of the plans that obey them (details below). The histogram doesn't change yet.
@@ -171,7 +191,7 @@ backend/       rules, oracle, Grover circuit, classical checker, noise model, IB
 frontend/      the Flask website (python -m frontend.app)
 notebooks/     the final notebook with every step and result
 results/       tables, plots and the real-hardware counts used above
-tests/         backend/tests and frontend/tests
+docs/          the banner, diagrams and screenshots used in this README
 ```
 
 Run the tests with:
