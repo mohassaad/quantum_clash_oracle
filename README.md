@@ -16,27 +16,32 @@ Built for the **QubitGUC hackathon, IBM Qiskit Fall Fest 2026**, at the German U
 
 ## Run it on your computer
 
-You need **Python 3.10 or newer** and **Git**. Open PowerShell and paste these lines. They download the project, install everything in its own folder, and open the site.
+Open **PowerShell** (press the Windows key, type `PowerShell`, press Enter) and paste this whole block. It downloads the project, installs Python 3.12 if you don't have it, installs everything in its own folder, and opens the site. You don't need Git.
 
 ```powershell
-git clone https://github.com/mohassaad/quantum_clash_oracle.git
-cd quantum_clash_oracle
-py -m venv .venv
+cd $HOME
+Invoke-WebRequest https://github.com/mohassaad/quantum_clash_oracle/archive/refs/heads/main.zip -OutFile qco.zip
+Expand-Archive qco.zip -DestinationPath . -Force
+cd quantum_clash_oracle-main
+$p = Get-Command py -ErrorAction SilentlyContinue; if ($p) { py -3.12 -c "pass" 2>$null }; if (-not $p -or $LASTEXITCODE -ne 0) { winget install -e --id Python.Python.3.12 --accept-package-agreements --accept-source-agreements; $env:Path = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User") }
+py -3.12 -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt
 Start-Job { Start-Sleep 5; Start-Process "http://127.0.0.1:8000" } | Out-Null
 .\.venv\Scripts\python -m frontend.app
 ```
 
-The install takes about a minute. Your browser opens on **http://127.0.0.1:8000**. If it opens before the page is ready, press `Ctrl + F5`. Press `Ctrl + C` in PowerShell to stop the site.
+The first run takes a few minutes while it installs. Your browser opens on **http://127.0.0.1:8000**. If it opens before the page is ready, press `Ctrl + F5`. Press `Ctrl + C` in PowerShell to stop the site.
 
 To open it again later:
 
 ```powershell
-cd quantum_clash_oracle
+cd $HOME\quantum_clash_oracle-main
 .\.venv\Scripts\python -m frontend.app
 ```
 
-The simulator works with no account. On macOS or Linux, use `python3 -m venv .venv` and `.venv/bin/python` in place of the `py` and `.\.venv\Scripts\python` commands.
+If it says `winget` isn't found, install Python 3.12 from [python.org](https://www.python.org/downloads/) (tick **Add python.exe to PATH**), then paste the block again.
+
+The simulator works with no account. On macOS or Linux, clone the repo with Git, then use `python3 -m venv .venv` and `.venv/bin/python` in place of the `py -3.12` and `.\.venv\Scripts\python` commands.
 
 <details>
 <summary><b>Optional: run on a real IBM quantum computer</b></summary>
